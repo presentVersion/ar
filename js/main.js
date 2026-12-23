@@ -278,17 +278,24 @@ async function bootstrap() {
   };
   sceneMgr.startLoop();
 
-  // Single user tap unlocks audio, camera, and DeviceOrientation
+  // Single user tap unlocks WebXR / camera, audio, and DeviceOrientation
   startBtn?.addEventListener('click', async () => {
     startBtn.disabled = true;
 
-    await audioClock.startFromTap(timeline.getStartOffset());
-
-    const camRes = await cameraMgr.start();
-    if (!camRes.ok) showToast(camRes.reason);
-
+    // 1. Try WebXR immersive-ar FIRST (do not lock rear camera with getUserMedia if WebXR is active)
     const senseRes = await sensingMgr.initAfterUserTap();
     if (sensingBadge) sensingBadge.textContent = senseRes.label;
+
+    if (senseRes.tier !== 'webxr') {
+      const camRes = await cameraMgr.start();
+      if (camRes.ok) {
+        document.getElementById('app')?.classList.add('camera-active');
+      } else {
+        showToast(camRes.reason);
+      }
+    }
+
+    await audioClock.startFromTap(timeline.getStartOffset());
 
     timeline.start();
     sceneMgr.setAnimating(true);

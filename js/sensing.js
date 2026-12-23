@@ -101,7 +101,11 @@ export class SensingManager {
 
       this.xrSession = session;
       this.sceneMgr.renderer.xr.enabled = true;
+      this.sceneMgr.renderer.setClearColor(0x000000, 0);
       await this.sceneMgr.renderer.xr.setSession(session);
+      document.getElementById('app')?.classList.add('xr-presenting');
+      this.sceneMgr._orbitEnabled = false;
+      this.sceneMgr.stageRoot.position.set(0, -0.22, -1.65);
 
       this.xrRefSpace = await session.requestReferenceSpace('local');
       const viewerSpace = await session.requestReferenceSpace('viewer');
@@ -112,6 +116,8 @@ export class SensingManager {
         this.xrSession = null;
         this.reticle.visible = false;
         this.tier = 'sticky';
+        this.sceneMgr._orbitEnabled = true;
+        document.getElementById('app')?.classList.remove('xr-presenting');
         this.perfMgr.setSensingLabel('Sticky Touch');
       });
 

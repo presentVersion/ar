@@ -53,16 +53,32 @@ html, body {
   object-fit: cover;
   z-index: 0;
   opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.camera-feed.visible {
+  opacity: 1 !important;
 }
 
 .fallback-backdrop {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: -1;
   background:
     radial-gradient(circle at 20% 20%, rgba(255, 62, 165, 0.24), transparent 50%),
     radial-gradient(circle at 80% 75%, rgba(56, 232, 255, 0.22), transparent 52%),
     linear-gradient(160deg, #0b0914 0%, #19102c 55%, #090710 100%);
+}
+
+.app-root.camera-active .fallback-backdrop,
+.app-root.xr-presenting .fallback-backdrop,
+.app-root.xr-presenting .camera-feed {
+  display: none !important;
+}
+
+.app-root.xr-presenting,
+.app-root.camera-active {
+  background: transparent;
 }
 
 /* WebGL Canvas */

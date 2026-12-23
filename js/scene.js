@@ -182,18 +182,17 @@ export class SceneManager {
   }
 
   startLoop() {
-    if (this._rafId !== null) return;
-    const tick = (now, xrFrame) => {
-      if (document.hidden) {
-        this._rafId = null;
-        return;
-      }
+    if (this._loopRunning) return;
+    this._loopRunning = true;
+
+    this.renderer.setAnimationLoop((now, xrFrame) => {
+      if (document.hidden) return;
 
       const dtMs = Math.min(now - this._lastTime, 100);
       const dt = dtMs / 1000;
       this._lastTime = now;
 
-      let keepRunning = this._activeAnimations > 0;
+      let keepRunning = this._activeAnimations > 0 || this.renderer.xr.isPresenting;
       if (this.onFrame) {
         const frameNeedsRender = this.onFrame(dt, dtMs, xrFrame);
         if (frameNeedsRender) keepRunning = true;
@@ -206,24 +205,12 @@ export class SceneManager {
         this.perfMgr.recordFrame(dtMs);
         this._dirty = false;
       }
-
-      if (!this.renderer.xr.isPresenting) {
-        this._rafId = requestAnimationFrame((t) => tick(t, null));
-      }
-    };
-
-    if (this.renderer.xr.isPresenting) {
-      this.renderer.setAnimationLoop((t, frame) => tick(t, frame));
-    } else {
-      this._rafId = requestAnimationFrame((t) => tick(t, null));
-    }
+    });
   }
 
   stopLoop() {
-    if (this._rafId !== null) {
-      cancelAnimationFrame(this._rafId);
-      this._rafId = null;
-    }
+    this._loopRunning = false;
+    this.renderer.setAnimationLoop(null);
   }
 
   _updateOrbit(dt) {
