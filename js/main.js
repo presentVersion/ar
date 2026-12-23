@@ -108,7 +108,6 @@ async function bootstrap() {
   const arDomOverlay = document.getElementById('ar-dom-overlay');
   const arUnsupportedBanner = document.getElementById('ar-unsupported-banner');
   const viewerFooter = document.getElementById('viewer-footer');
-  const modelPicker = document.getElementById('model-picker');
 
   function showToast(msg, ms = 3800) {
     if (!statusToast) return;
@@ -371,38 +370,6 @@ async function bootstrap() {
   });
 
   document.getElementById('ar-details')?.addEventListener('click', () => textCtrl.toggleSheet());
-
-  // Build model picker chips (each swaps both .glb for Android and .usdz for iPhone!)
-  if (modelPicker && mv) {
-    const allModels = [
-      {
-        name: eventConfig.arHero?.name || 'Full Stage',
-        glb: eventConfig.arHero?.glb || 'assets/models/unveil-stage.glb',
-        usdz: eventConfig.arHero?.usdz || 'assets/models/unveil-stage.usdz',
-      },
-      ...(eventConfig.models || []).map((m) => ({
-        name: m.name,
-        glb: m.file,
-        usdz: m.usdz || m.file.replace(/\.glb$/i, '.usdz'),
-      })),
-    ];
-
-    allModels.forEach((m, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `model-chip${idx === 0 ? ' active' : ''}`;
-      btn.textContent = m.name;
-      btn.addEventListener('click', () => {
-        modelPicker.querySelectorAll('.model-chip').forEach((c) => c.classList.remove('active'));
-        btn.classList.add('active');
-        currentScale = 1.0;
-        mv.scale = '1 1 1';
-        mv.src = m.glb;
-        mv.iosSrc = m.usdz;
-      });
-      modelPicker.appendChild(btn);
-    });
-  }
 
   // Intro buttons
   startBtn?.addEventListener('click', async () => {
