@@ -1,0 +1,54 @@
+{
+  "panels": [
+    {
+      "id": "win-loader",
+      "type": "system",
+      "title": "UNVEIL.EXE",
+      "body": "Loading {EVENT_NAME}...",
+      "progress": 88,
+      "cue": "cameraOn",
+      "pos": { "x": 14, "y": 82 },
+      "amp": 5,
+      "hz": 0.22,
+      "phase": 0.2,
+      "rotDeg": -2
+    },
+    {
+      "id": "win-browser",
+      "type": "browser",
+      "title": "NETSCAPE // GPREC",
+      "url": "https://unveil.gprec.club",
+      "body": "Tickets: available • {DATE}",
+      "cue": "scan",
+      "pos": { "x": 54, "y": 118 },
+      "amp": 6,
+      "hz": 0.18,
+      "phase": 1.1,
+      "rotDeg": 2
+    },
+    {
+      "id": "win-code",
+      "type": "code",
+      "title": "portfolio.tsx",
+      "body": "const status = 'UNVEIL';",
+      "cue": "modelsIn",
+      "pos": { "x": 12, "y": 230 },
+      "amp": 5,
+      "hz": 0.26,
+      "phase": 2.0,
+      "rotDeg": -1.5
+    },
+    {
+      "id": "win-swatch",
+      "type": "swatch",
+      "title": "Y2K_PALETTE",
+      "swatches": ["#ff3ea5", "#b8ff3b", "#38e8ff", "#fff9f0"],
+      "cue": "titleIn",
+      "pos": { "x": 60, "y": 250 },
+      "amp": 6,
+      "hz": 0.21,
+      "phase": 2.8,
+      "rotDeg": 2.5
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "atlas": "assets/decor/atlas.webp",
+  "grid": 4,
+  "items": [
+    { "id": "torn-paper-top", "type": "tornPaper", "cell": 0, "layer": "back", "cue": "cameraOn", "size": [0.45, 0.22], "pos": [-0.62, 0.62, -0.18], "amp": 0.03, "hz": 0.18, "phase": 0.2, "rotDeg": 4, "priority": 1 },
+    { "id": "washi-lime", "type": "washiTape", "cell": 1, "layer": "front", "cue": "posterIn", "size": [0.32, 0.11], "pos": [-0.42, 0.62, 0.06], "amp": 0.02, "hz": 0.22, "phase": 1.0, "rotDeg": 5, "priority": 1 },
+    { "id": "polaroid-mini", "type": "polaroid", "cell": 2, "layer": "mid", "cue": "cameraOn", "size": [0.28, 0.32], "pos": [0.68, 0.48, -0.12], "amp": 0.035, "hz": 0.25, "phase": 0.7, "rotDeg": 5, "priority": 1 },
+    { "id": "stamp-gprec", "type": "stamp", "cell": 3, "layer": "front", "cue": "titleIn", "size": [0.22, 0.22], "pos": [0.56, -0.46, 0.08], "amp": 0.025, "hz": 0.28, "phase": 2.1, "rotDeg": 6, "priority": 1 },
+    { "id": "doodle-star-l", "type": "doodleStar", "cell": 4, "layer": "mid", "cue": "scan", "size": [0.20, 0.20], "pos": [-0.72, -0.10, -0.05], "amp": 0.04, "hz": 0.31, "phase": 1.4, "rotDeg": 6, "priority": 2 },
+    { "id": "paper-clip", "type": "paperClip", "cell": 5, "layer": "front", "cue": "posterIn", "size": [0.14, 0.22], "pos": [0.44, 0.60, 0.08], "amp": 0.025, "hz": 0.2, "phase": 0.4, "rotDeg": 4, "priority": 2 },
+    { "id": "photo-corner-bl", "type": "photoCorner", "cell": 6, "layer": "front", "cue": "posterIn", "size": [0.16, 0.16], "pos": [-0.46, -0.56, 0.05], "amp": 0.015, "hz": 0.15, "phase": 1.8, "rotDeg": 2, "priority": 2 },
+    { "id": "diecut-uiux", "type": "sticker", "cell": 7, "layer": "front", "cue": "modelsIn", "size": [0.30, 0.18], "pos": [-0.66, -0.54, 0.10], "amp": 0.03, "hz": 0.27, "phase": 2.6, "rotDeg": 5, "priority": 1 },
+    { "id": "ticket-admit", "type": "ticketStub", "cell": 8, "layer": "mid", "cue": "titleIn", "size": [0.30, 0.16], "pos": [0.68, -0.06, -0.04], "amp": 0.03, "hz": 0.24, "phase": 0.9, "rotDeg": 4, "priority": 2 },
+    { "id": "chrome-blob-1", "type": "chromeBlob", "cell": 9, "layer": "back", "cue": "cameraOn", "size": [0.32, 0.32], "pos": [-0.74, 0.28, -0.22], "amp": 0.04, "hz": 0.16, "phase": 3.0, "rotDeg": 3, "priority": 2 },
+    { "id": "sparkle-1", "type": "sparkle", "cell": 10, "layer": "front", "cue": "veilBreak", "size": [0.16, 0.16], "pos": [0.62, 0.62, 0.10], "amp": 0.03, "hz": 0.38, "phase": 0.3, "rotDeg": 6, "priority": 2 },
+    { "id": "butterfly-1", "type": "butterfly", "cell": 11, "cellAlt": 12, "layer": "front", "cue": "modelsIn", "size": [0.22, 0.22], "pos": [-0.52, 0.44, 0.14], "amp": 0.045, "hz": 0.35, "phase": 1.2, "rotDeg": 5, "priority": 3 },
+    { "id": "butterfly-2", "type": "butterfly", "cell": 11, "cellAlt": 12, "layer": "mid", "cue": "drop", "size": [0.19, 0.19], "pos": [0.58, 0.22, 0.12], "amp": 0.04, "hz": 0.33, "phase": 2.4, "rotDeg": 5, "priority": 3 },
+    { "id": "pixel-heart", "type": "pixelHeart", "cell": 13, "layer": "front", "cue": "titleIn", "size": [0.18, 0.18], "pos": [-0.26, 0.68, 0.09], "amp": 0.03, "hz": 0.3, "phase": 0.5, "rotDeg": 4, "priority": 2 },
+    { "id": "pixel-smiley", "type": "pixelSmiley", "cell": 14, "layer": "front", "cue": "drop", "size": [0.19, 0.19], "pos": [0.26, 0.68, 0.09], "amp": 0.03, "hz": 0.29, "phase": 1.7, "rotDeg": 4, "priority": 2 },
+    { "id": "lens-glint", "type": "lensFlare", "cell": 15, "layer": "front", "cue": "posterIn", "size": [0.34, 0.34], "pos": [0.0, 0.58, 0.12], "amp": 0.02, "hz": 0.2, "phase": 0.0, "rotDeg": 2, "priority": 3 }
+  ]
+}
