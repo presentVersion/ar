@@ -1,8 +1,5 @@
 /**
- * Text & Countdown Overlay Controller
- * - Countdown numerals: scale 1.6 -> 1.0 (easeOutExpo, 0.35s), blur-to-sharp (0.12s), beat flash
- * - Title: letter-by-letter slide-up + opacity (35ms stagger, easeOutCubic)
- * - Tagline, date, venue, highlights: line-masked slide-up (0.5s each, 0.2s apart)
+ * Text, Countdown & On-Demand Event Details Bottom Sheet Controller
  */
 export class TextController {
   constructor(eventConfig, countdownConfig) {
@@ -12,37 +9,25 @@ export class TextController {
     this.countdownWrap = document.getElementById('countdown-display');
     this.countdownNum = document.getElementById('countdown-num');
 
-    this.overlay = document.getElementById('event-text-overlay');
-    this._lines = Array.from(this.overlay?.querySelectorAll('.text-line') || []);
-    this._titleLetters = [];
+    this.sheet = document.getElementById('details-sheet');
+    this.backdrop = document.getElementById('details-backdrop');
     this._lastBeatNum = null;
 
-    this._populate();
+    this._populateSheet();
+    document.getElementById('sheet-close')?.addEventListener('click', () => this.closeSheet());
+    this.backdrop?.addEventListener('click', () => this.closeSheet());
   }
 
-  _populate() {
-    const org = document.getElementById('reveal-organizer');
-    const title = document.getElementById('reveal-title');
-    const tagline = document.getElementById('reveal-tagline');
-    const meta = document.getElementById('reveal-meta');
-    const highlights = document.getElementById('reveal-highlights');
-    const cta = document.getElementById('reveal-cta');
+  _populateSheet() {
+    const org = document.getElementById('sheet-organizer');
+    const title = document.getElementById('sheet-title');
+    const tagline = document.getElementById('sheet-tagline');
+    const meta = document.getElementById('sheet-meta');
+    const highlights = document.getElementById('sheet-highlights');
+    const cta = document.getElementById('sheet-cta');
 
     if (org) org.textContent = this.event.organizer || "Coders' Club, GPREC";
-
-    // Build letter-by-letter spans for event title
-    if (title) {
-      const name = this.event.name || 'UNVEIL';
-      title.innerHTML = '';
-      this._titleLetters = [...name].map((ch) => {
-        const span = document.createElement('span');
-        span.className = 'title-char';
-        span.textContent = ch === ' ' ? '\u00A0' : ch;
-        title.appendChild(span);
-        return span;
-      });
-    }
-
+    if (title) title.textContent = this.event.name || 'UNVEIL';
     if (tagline) tagline.textContent = this.event.description || this.event.tagline || '';
 
     if (meta) {
@@ -52,7 +37,6 @@ export class TextController {
         this.event.time ? `⏰ ${this.event.time}` : null,
         this.event.venue ? `📍 ${this.event.venue}` : null,
       ].filter(Boolean);
-
       for (const text of chips) {
         const span = document.createElement('span');
         span.className = 'meta-chip';
@@ -77,17 +61,6 @@ export class TextController {
     }
   }
 
-  getCountdownTotal() {
-    if (this.countdown.targetISO) {
-      const targetMs = Date.parse(this.countdown.targetISO);
-      if (!Number.isNaN(targetMs)) {
-        const diffSec = Math.ceil((targetMs - Date.now()) / 1000);
-        if (diffSec > 0 && diffSec <= 10) return diffSec;
-      }
-    }
-    return Math.max(1, Number(this.countdown.from) || 3);
-  }
-
   showCountdownStep(stepValue) {
     if (!this.countdownWrap || !this.countdownNum) return;
     this.countdownWrap.classList.remove('hidden');
@@ -105,33 +78,18 @@ export class TextController {
     this.countdownWrap?.classList.add('hidden');
   }
 
-  showEventText(stagger = true) {
-    if (!this.overlay) return;
-    this.overlay.classList.remove('hidden');
-
-    // Letter-by-letter 35ms stagger on title
-    this._titleLetters.forEach((span, i) => {
-      if (stagger) {
-        setTimeout(() => span.classList.add('in'), i * 35);
-      } else {
-        span.classList.add('in');
-      }
-    });
-
-    // Line-masked slide-up (0.2s apart)
-    this._lines.forEach((el, idx) => {
-      if (stagger) {
-        setTimeout(() => el.classList.add('in'), idx * 200);
-      } else {
-        el.classList.add('in');
-      }
-    });
+  openSheet() {
+    this.sheet?.classList.remove('hidden');
+    this.backdrop?.classList.remove('hidden');
   }
 
-  hideEventText() {
-    if (!this.overlay) return;
-    this.overlay.classList.add('hidden');
-    for (const span of this._titleLetters) span.classList.remove('in');
-    for (const el of this._lines) el.classList.remove('in');
+  closeSheet() {
+    this.sheet?.classList.add('hidden');
+    this.backdrop?.classList.add('hidden');
+  }
+
+  toggleSheet() {
+    if (this.sheet?.classList.contains('hidden')) this.openSheet();
+    else this.closeSheet();
   }
 }

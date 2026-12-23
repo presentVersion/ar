@@ -25,10 +25,16 @@
     "back": "assets/images/poster-back.webp",
     "aspect": "auto"
   },
+  "arHero": {
+    "name": "Full Stage",
+    "glb": "assets/models/unveil-stage.glb",
+    "usdz": "assets/models/unveil-stage.usdz"
+  },
   "models": [
     {
       "name": "Polaroid Frame",
       "file": "assets/models/polaroid-frame.glb",
+      "usdz": "assets/models/polaroid-frame.usdz",
       "scale": 0.9,
       "position": [-0.58, 0.72, 0.14],
       "rotation": [0, 0.28, 0.06],
@@ -38,6 +44,7 @@
     {
       "name": "Y2K Chrome Star",
       "file": "assets/models/y2k-chrome-star.glb",
+      "usdz": "assets/models/y2k-chrome-star.usdz",
       "scale": 0.85,
       "position": [0.56, 1.04, 0.12],
       "rotation": [0, -0.2, 0],
@@ -47,6 +54,7 @@
     {
       "name": "Scrapbook Laptop",
       "file": "assets/models/scrapbook-laptop.glb",
+      "usdz": "assets/models/scrapbook-laptop.usdz",
       "scale": 0.95,
       "position": [-0.52, 0.28, 0.24],
       "rotation": [0.1, 0.35, 0],
@@ -56,6 +64,7 @@
     {
       "name": "Pixel Trophy",
       "file": "assets/models/pixel-trophy.glb",
+      "usdz": "assets/models/pixel-trophy.usdz",
       "scale": 0.95,
       "position": [0.55, 0.28, 0.20],
       "rotation": [0, -0.32, 0],

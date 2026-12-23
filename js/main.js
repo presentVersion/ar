@@ -1,9 +1,7 @@
 import { PerfManager } from './perf.js';
 import { BudgetManager } from './budget.js';
 import { AudioClock } from './audio.js';
-import { CameraManager } from './camera.js';
 import { SceneManager } from './scene.js';
-import { SensingManager } from './sensing.js';
 import { DotGridEffect } from './dots.js';
 import { VeilReveal } from './veil.js';
 import { PosterDisplay } from './poster.js';
@@ -13,7 +11,6 @@ import { DecorSystem } from './decor.js';
 import { FloatingUIPanels } from './ui-panels.js';
 import { TextController } from './text.js';
 import { RevealTimeline } from './timeline.js';
-import { InputController } from './input.js';
 
 async function loadJSON(url) {
   const res = await fetch(url);
@@ -30,10 +27,6 @@ function applyTheme(config) {
   if (p.cyan) root.setProperty('--cyan', p.cyan);
   if (p.text) root.setProperty('--text', p.text);
   if (p.veil) root.setProperty('--veil', p.veil);
-
-  const f = config.fonts || {};
-  if (f.display) root.setProperty('--font-display', f.display);
-  if (f.body) root.setProperty('--font-body', f.body);
 
   const hudOrg = document.getElementById('hud-organizer');
   if (hudOrg && config.event?.organizer) hudOrg.textContent = config.event.organizer.toUpperCase();
@@ -92,32 +85,32 @@ async function bootstrap() {
     return;
   }
 
-  const canvas = document.getElementById('ar-canvas');
-  const videoEl = document.getElementById('camera-feed');
+  // View containers
+  const introView = document.getElementById('intro-view');
+  const arView = document.getElementById('ar-view');
+  const introCanvas = document.getElementById('intro-canvas');
   const idleScreen = document.getElementById('idle-screen');
   const startBtn = document.getElementById('start-btn');
   const muteBtn = document.getElementById('mute-btn');
-  const controlsBar = document.getElementById('controls-bar');
+  const introActions = document.getElementById('intro-actions');
   const skipHint = document.getElementById('skip-hint');
-  const sensingBadge = document.getElementById('sensing-badge');
   const statusToast = document.getElementById('status-toast');
-  const promptPill = document.getElementById('prompt-pill');
   const shockwaveEl = document.getElementById('impact-shockwave');
   const floatingUiEl = document.getElementById('floating-ui-layer');
   const preloadWrap = document.getElementById('preload-bar-wrap');
   const preloadFill = document.getElementById('preload-fill');
   const preloadLabel = document.getElementById('preload-label');
 
-  let promptTimer = null;
-  function showPrompt(msg, ms = 2600) {
-    if (!promptPill) return;
-    promptPill.textContent = msg;
-    promptPill.classList.remove('hidden');
-    clearTimeout(promptTimer);
-    promptTimer = setTimeout(() => promptPill.classList.add('hidden'), ms);
-  }
+  // Real <model-viewer> elements
+  const mv = document.getElementById('mv');
+  const mvArBtn = document.getElementById('mv-ar-btn');
+  const arModeBadge = document.getElementById('ar-mode-badge');
+  const arDomOverlay = document.getElementById('ar-dom-overlay');
+  const arUnsupportedBanner = document.getElementById('ar-unsupported-banner');
+  const viewerFooter = document.getElementById('viewer-footer');
+  const modelPicker = document.getElementById('model-picker');
 
-  function showToast(msg, ms = 4200) {
+  function showToast(msg, ms = 3800) {
     if (!statusToast) return;
     statusToast.textContent = msg;
     statusToast.classList.remove('hidden');
@@ -127,9 +120,8 @@ async function bootstrap() {
   const perfMgr = new PerfManager();
   const budgetMgr = new BudgetManager(perfMgr);
   const audioClock = new AudioClock(timelineConfig.audio);
-  const cameraMgr = new CameraManager(videoEl);
-  const sceneMgr = new SceneManager(canvas, perfMgr);
-  const sensingMgr = new SensingManager(sceneMgr, perfMgr);
+  const sceneMgr = new SceneManager(introCanvas, perfMgr);
+  const textCtrl = new TextController(eventConfig.event, eventConfig.countdown);
 
   audioClock.onNoAudio((note) => showToast(`Audio fallback (${note}) — running on wall clock.`));
 
@@ -140,22 +132,21 @@ async function bootstrap() {
   const particles = new ParticleBurst(sceneMgr.contentGroup, eventConfig.palette);
   const decor = new DecorSystem(sceneMgr.contentGroup, decorConfig, budgetMgr);
   const uiPanels = new FloatingUIPanels(floatingUiEl, uiConfig, eventConfig, budgetMgr);
-  const textCtrl = new TextController(eventConfig.event, eventConfig.countdown);
 
   budgetMgr.onDowngrade(() => {
     decor.applyCaps();
     uiPanels.applyCaps();
   });
 
-  // Non-blocking asset preload with progress bar
+  // Preload intro assets
   let posterProg = 0;
   let modelsProg = 0;
   let decorProg = 0;
   const updatePreload = () => {
     const pct = Math.round((posterProg * 0.25 + modelsProg * 0.55 + decorProg * 0.2) * 100);
     if (preloadFill) preloadFill.style.width = `${pct}%`;
-    if (preloadLabel) preloadLabel.textContent = pct >= 100 ? 'Assets ready!' : `Loading 3D assets… ${pct}%`;
-    if (pct >= 100) setTimeout(() => preloadWrap?.classList.add('done'), 500);
+    if (preloadLabel) preloadLabel.textContent = pct >= 100 ? 'Intro ready!' : `Loading intro assets… ${pct}%`;
+    if (pct >= 100) setTimeout(() => preloadWrap?.classList.add('done'), 450);
   };
 
   Promise.all([
@@ -174,19 +165,16 @@ async function bootstrap() {
       decor.reset();
       uiPanels.reset();
       textCtrl.hideCountdown();
-      textCtrl.hideEventText();
       shockwaveEl?.classList.add('hidden');
-      controlsBar?.classList.add('hidden');
+      introActions?.classList.add('hidden');
       skipHint?.classList.remove('hidden');
     },
-    onEnterCamera: () => {
+    onEnterIntro: () => {
       idleScreen?.classList.add('hidden');
       skipHint?.classList.remove('hidden');
-      showPrompt('Move your phone slowly', 2000);
     },
     onEnterScan: () => {
       dots.start();
-      showPrompt('Scanning space… Tap anywhere to skip', 2000);
     },
     onCountdownHit: (num) => {
       dots.hide();
@@ -209,9 +197,6 @@ async function bootstrap() {
       poster.setRevealProgress(1);
       models.startReveal();
     },
-    onEnterText: () => {
-      // Event details are now opened on demand via the Info button
-    },
     onEnterDrop: () => {
       if (!perfMgr.reducedMotion && shockwaveEl) {
         shockwaveEl.classList.remove('hidden');
@@ -220,170 +205,194 @@ async function bootstrap() {
     },
     onEnterFinale: () => {
       skipHint?.classList.add('hidden');
-      controlsBar?.classList.remove('hidden');
+      introActions?.classList.remove('hidden');
       decor.triggerFinaleBounce();
       uiPanels.setDimmed(true);
-      if (perfMgr.allowParticles()) {
-        particles.trigger(1.6);
-      }
-      showPrompt('Tap to place • Drag to move • Pinch to resize', 3500);
+      if (perfMgr.allowParticles()) particles.trigger(1.6);
     },
     onStateTick: (state, t) => {
-      if (videoEl) videoEl.style.opacity = String(state.cameraOpacity);
       if (state.phase === 'SCAN') dots.setProgress(state.scanProgress);
       if (state.phase === 'VEIL') veil.update(state.veilSplit, t);
-      if (state.phase === 'POSTER') {
-        poster.setRevealProgress(state.posterScale);
-      }
+      if (state.phase === 'POSTER') poster.setRevealProgress(state.posterScale);
     },
   });
 
-  function beginRevealAfterDrop() {
-    if (timeline.state.phase !== 'AWAITING_DROP') return;
-    sceneMgr.stageRoot.visible = true;
-    audioClock.startFromTap(timeline.getStartOffset());
-    timeline.start();
-    sceneMgr.setAnimating(true);
-    sceneMgr.markDirty();
-  }
-
-  sensingMgr.onSelectPlace = () => {
-    if (timeline.state.phase === 'AWAITING_DROP') {
-      beginRevealAfterDrop();
+  // Tap on intro canvas advances to next cue
+  introCanvas?.addEventListener('click', () => {
+    if (timeline.isPlayingSequence()) {
+      const nextT = timeline.getNextCueTime(audioClock.t);
+      if (nextT !== null) {
+        audioClock.seekTo(nextT);
+        timeline.update(nextT);
+        sceneMgr.markDirty();
+      }
     }
-  };
-
-  new InputController(canvas, sceneMgr, sensingMgr, timeline, audioClock, {
-    onPrompt: (msg) => showPrompt(msg, 2200),
-    onDropPlaced: () => beginRevealAfterDrop(),
   });
 
-  // Pause audio & timeline when tab is hidden, resume in sync
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      audioClock.pause();
-    } else if (!timeline.isIdle()) {
-      audioClock.resume();
-    }
+    if (document.hidden) audioClock.pause();
+    else if (!timeline.isIdle() && !introView?.classList.contains('hidden')) audioClock.resume();
   });
 
-  // WebGL context lost / restore pauses & resumes audio
-  canvas.addEventListener('webglcontextlost', () => audioClock.pause());
-  canvas.addEventListener('webglcontextrestored', () => {
-    if (!timeline.isIdle()) audioClock.resume();
-  });
-
-  // Main render loop driven by master clock t
-  sceneMgr.onFrame = (dt, dtMs, xrFrame) => {
-    sensingMgr.update(xrFrame, dt);
+  sceneMgr.onFrame = (dt, dtMs) => {
     budgetMgr.recordFrame(dtMs);
-
     const t = audioClock.update(timeline.getSpeedMultiplier());
     timeline.update(t);
-
-    const isWaiting = timeline.isIdle() || timeline.state.phase === 'AWAITING_DROP';
-    decor.setParallax(sensingMgr._currentOffset.x * 10, sensingMgr._currentOffset.y * 10);
-    decor.update(t, isWaiting, dt);
-    uiPanels.update(t, isWaiting, timeline.cues);
-
+    decor.update(t, timeline.isIdle(), dt);
+    uiPanels.update(t, timeline.isIdle(), timeline.cues);
     const posterAnim = poster.update(dt);
     const modelsAnim = models.update(dt, perfMgr.reducedMotion);
     const particlesAnim = particles.update(dt);
-
     perfMgr.setSyncDebug(timeline.getDebugInfo(t), budgetMgr.counts);
     return !timeline.isIdle() || posterAnim || modelsAnim || particlesAnim;
   };
   sceneMgr.startLoop();
 
-  // Single user tap unlocks WebXR / camera, audio, and DeviceOrientation, then enters SCAN & DROP
-  startBtn?.addEventListener('click', async () => {
-    startBtn.disabled = true;
-    idleScreen?.classList.add('hidden');
+  // Switch between Intro Page and Real <model-viewer> AR View
+  function openARView() {
+    audioClock.pause();
+    sceneMgr.stopLoop();
+    introView?.classList.add('hidden');
+    arView?.classList.remove('hidden');
+    updateARSupportState();
+  }
 
-    // 1. Try WebXR immersive-ar FIRST (do not lock rear camera with getUserMedia if WebXR is active)
-    const senseRes = await sensingMgr.initAfterUserTap();
-    if (sensingBadge) sensingBadge.textContent = senseRes.label;
+  function backToIntro() {
+    arView?.classList.add('hidden');
+    introView?.classList.remove('hidden');
+    sceneMgr.startLoop();
+  }
 
-    if (senseRes.tier !== 'webxr') {
-      const camRes = await cameraMgr.start();
-      if (camRes.ok) {
-        document.getElementById('app')?.classList.add('camera-active');
-      } else {
-        showToast(camRes.reason);
+  function updateARSupportState() {
+    if (!mv) return;
+    const supported = Boolean(mv.canActivateAR);
+    if (supported) {
+      arUnsupportedBanner?.classList.add('hidden');
+      if (mvArBtn) {
+        mvArBtn.disabled = false;
+        mvArBtn.innerHTML = '<span>⌖</span> View in AR';
       }
+      if (arModeBadge) arModeBadge.textContent = 'REAL AR READY';
+    } else {
+      arUnsupportedBanner?.classList.remove('hidden');
+      if (mvArBtn) {
+        mvArBtn.disabled = true;
+        mvArBtn.textContent = 'AR not supported on this device';
+      }
+      if (arModeBadge) arModeBadge.textContent = '3D ORBIT ONLY';
     }
+  }
 
-    // Wait for user to scan floor/room and tap to drop before starting the reveal
-    timeline.state.phase = 'AWAITING_DROP';
-    sceneMgr.stageRoot.visible = false;
-    sceneMgr.setAnimating(true);
-    sceneMgr.markDirty();
-    showPrompt(
-      senseRes.tier === 'webxr'
-        ? 'Scan floor until ring appears • Tap to drop 3D stage'
-        : 'Point at floor & tap where you want to drop the 3D stage',
-      5000
-    );
+  // Wait for <model-viewer> custom element & check real AR availability
+  customElements.whenDefined('model-viewer').then(() => {
+    mv?.addEventListener('load', () => updateARSupportState());
+    updateARSupportState();
   });
 
-  // Mute / Unmute button
+  // Listen for real WebXR AR session state changes
+  mv?.addEventListener('ar-status', (ev) => {
+    const status = ev.detail?.status;
+    const inAR = status === 'session-started' || status === 'object-placed';
+    arDomOverlay?.classList.toggle('hidden', !inAR);
+    viewerFooter?.classList.toggle('hidden', inAR);
+    if (arModeBadge) {
+      if (status === 'object-placed') arModeBadge.textContent = 'ANCHORED IN AR';
+      else if (status === 'session-started') arModeBadge.textContent = 'SCANNING FLOOR';
+      else updateARSupportState();
+    }
+  });
+
+  // Minimal AR overlay bar controls (inside WebXR dom-overlay)
+  let currentScale = 1.0;
+  function applyScale(next) {
+    currentScale = Math.max(0.35, Math.min(2.5, next));
+    if (mv) mv.scale = `${currentScale} ${currentScale} ${currentScale}`;
+  }
+
+  document.getElementById('ar-back')?.addEventListener('click', () => {
+    backToIntro();
+  });
+
+  document.getElementById('ar-reset')?.addEventListener('click', () => {
+    currentScale = 1.0;
+    if (mv) {
+      mv.scale = '1 1 1';
+      mv.cameraOrbit = 'auto auto auto';
+      if (typeof mv.activateAR === 'function' && mv.canActivateAR) {
+        mv.activateAR();
+      }
+    }
+  });
+
+  document.getElementById('ar-bigger')?.addEventListener('click', () => {
+    applyScale(currentScale + 0.2);
+  });
+
+  document.getElementById('ar-smaller')?.addEventListener('click', () => {
+    applyScale(currentScale - 0.2);
+  });
+
+  document.getElementById('ar-details')?.addEventListener('click', () => textCtrl.toggleSheet());
+
+  // Build model picker chips (each swaps both .glb for Android and .usdz for iPhone!)
+  if (modelPicker && mv) {
+    const allModels = [
+      {
+        name: eventConfig.arHero?.name || 'Full Stage',
+        glb: eventConfig.arHero?.glb || 'assets/models/unveil-stage.glb',
+        usdz: eventConfig.arHero?.usdz || 'assets/models/unveil-stage.usdz',
+      },
+      ...(eventConfig.models || []).map((m) => ({
+        name: m.name,
+        glb: m.file,
+        usdz: m.usdz || m.file.replace(/\.glb$/i, '.usdz'),
+      })),
+    ];
+
+    allModels.forEach((m, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `model-chip${idx === 0 ? ' active' : ''}`;
+      btn.textContent = m.name;
+      btn.addEventListener('click', () => {
+        modelPicker.querySelectorAll('.model-chip').forEach((c) => c.classList.remove('active'));
+        btn.classList.add('active');
+        currentScale = 1.0;
+        mv.scale = '1 1 1';
+        mv.src = m.glb;
+        mv.iosSrc = m.usdz;
+      });
+      modelPicker.appendChild(btn);
+    });
+  }
+
+  // Intro buttons
+  startBtn?.addEventListener('click', async () => {
+    startBtn.disabled = true;
+    await audioClock.startFromTap(timeline.getStartOffset());
+    timeline.start();
+    sceneMgr.setAnimating(true);
+    sceneMgr.markDirty();
+  });
+
   muteBtn?.addEventListener('click', () => {
     const muted = audioClock.toggleMute();
     muteBtn.textContent = muted ? '🔇' : '🔊';
   });
 
-  // Bottom thumb-reachable buttons
-  let isBig = false;
-  const btnScaleLabel = document.getElementById('btn-scale-label');
-  document.getElementById('btn-scale')?.addEventListener('click', () => {
-    isBig = !isBig;
-    sceneMgr.contentGroup.scale.setScalar(isBig ? 1.4 : 0.85);
-    if (btnScaleLabel) btnScaleLabel.textContent = isBig ? 'Small' : 'Big';
-    sceneMgr.markDirty();
-  });
+  document.getElementById('btn-skip-intro')?.addEventListener('click', openARView);
+  document.getElementById('idle-direct-ar')?.addEventListener('click', openARView);
+  document.getElementById('btn-go-ar')?.addEventListener('click', openARView);
+  document.getElementById('btn-back-intro')?.addEventListener('click', backToIntro);
 
-  document.getElementById('btn-rotate')?.addEventListener('click', () => {
-    sceneMgr.contentGroup.rotation.y += Math.PI / 4;
-    sceneMgr.markDirty();
-  });
-
-  const btnPosterLabel = document.getElementById('btn-poster-label');
-  document.getElementById('btn-poster')?.addEventListener('click', () => {
-    const next = !poster.userVisible;
-    poster.setUserVisible(next);
-    if (btnPosterLabel) btnPosterLabel.textContent = next ? 'Hide Poster' : 'Show Poster';
-    sceneMgr.markDirty();
-  });
-
-  document.getElementById('btn-flip')?.addEventListener('click', () => {
-    poster.toggleFlip();
-    sceneMgr.markDirty();
-  });
-
-  let infoOpen = false;
-  document.getElementById('btn-info')?.addEventListener('click', () => {
-    infoOpen = !infoOpen;
-    if (infoOpen) textCtrl.showEventText(!perfMgr.reducedMotion);
-    else textCtrl.hideEventText();
-  });
-
-  document.getElementById('btn-replay')?.addEventListener('click', async () => {
-    infoOpen = false;
-    isBig = false;
-    if (btnScaleLabel) btnScaleLabel.textContent = 'Big';
-    sceneMgr.resetTransform();
+  document.getElementById('btn-intro-replay')?.addEventListener('click', async () => {
     timeline.replay();
     await audioClock.restart(timeline.getStartOffset());
     sceneMgr.markDirty();
   });
 
-  const mvModal = document.getElementById('mv-modal');
-  document.getElementById('btn-native-ar')?.addEventListener('click', () => {
-    mvModal?.classList.remove('hidden');
-  });
-  document.getElementById('mv-close')?.addEventListener('click', () => {
-    mvModal?.classList.add('hidden');
-  });
+  document.getElementById('btn-intro-details')?.addEventListener('click', () => textCtrl.openSheet());
+  document.getElementById('btn-viewer-details')?.addEventListener('click', () => textCtrl.openSheet());
 }
 
 bootstrap();

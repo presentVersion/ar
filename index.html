@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0914" />
   <title>UNVEIL — Coders' Club, GPREC</title>
 
@@ -12,7 +12,7 @@
 
   <link rel="stylesheet" href="css/styles.css" />
 
-  <!-- Pinned Three.js v0.170.0 ES module import map (no bundler required) -->
+  <!-- Pinned Three.js v0.170.0 for the on-page cinematic intro stage (NOT used for AR) -->
   <script type="importmap">
     {
       "imports": {
@@ -21,167 +21,171 @@
       }
     }
   </script>
+
+  <!-- Official Google <model-viewer> v4.0.0 for REAL WebXR / Scene Viewer / AR Quick Look -->
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 </head>
 <body>
   <div id="app" class="app-root">
-    <!-- Camera feed background -->
-    <video id="camera-feed" class="camera-feed" playsinline muted autoplay></video>
-    <div id="fallback-backdrop" class="fallback-backdrop" aria-hidden="true"></div>
+    <!-- ========================================================== -->
+    <!-- PHASE 1: ON-PAGE CINEMATIC INTRO (NOT AR, NO CAMERA FEED)  -->
+    <!-- ========================================================== -->
+    <section id="intro-view" class="intro-view" aria-label="Cinematic Event Intro">
+      <div class="intro-backdrop" aria-hidden="true"></div>
+      <canvas id="intro-canvas" class="intro-canvas"></canvas>
+      <div class="scanlines-overlay" aria-hidden="true"></div>
+      <div id="impact-shockwave" class="impact-shockwave hidden" aria-hidden="true"></div>
+      <div id="floating-ui-layer" class="floating-ui-layer hidden"></div>
 
-    <!-- Three.js WebGL / WebXR canvas -->
-    <canvas id="ar-canvas" class="ar-canvas"></canvas>
+      <!-- Top HUD -->
+      <header class="hud-top">
+        <div class="brand-pill">
+          <span class="brand-dot"></span>
+          <span id="hud-organizer">CODERS' CLUB, GPREC</span>
+        </div>
+        <div class="hud-right">
+          <button id="mute-btn" class="mute-btn" type="button" aria-label="Mute or unmute audio" title="Mute / Unmute">🔊</button>
+          <button id="btn-skip-intro" class="skip-pill-btn" type="button">Skip to AR →</button>
+          <button id="fps-tap-zone" class="fps-tap-zone" aria-label="Sync Debug toggle" tabindex="-1"></button>
+        </div>
+      </header>
 
-    <!-- Very low-alpha Y2K scanline overlay -->
-    <div class="scanlines-overlay" aria-hidden="true"></div>
+      <!-- Sync Debug & FPS Overlay (5 taps top-right) -->
+      <aside id="debug-overlay" class="debug-overlay hidden" aria-live="off">
+        <div id="debug-fps">FPS: --</div>
+        <div id="debug-tier">Quality: --</div>
+        <div id="debug-sync">t=0.00s | Beat 0 | idle</div>
+        <div id="debug-counts">Decor:0 Quads:0 UI:0</div>
+      </aside>
 
-    <!-- Drop impact shockwave / flash -->
-    <div id="impact-shockwave" class="impact-shockwave hidden" aria-hidden="true"></div>
+      <!-- Preload bar -->
+      <div id="preload-bar-wrap" class="preload-wrap" aria-live="polite">
+        <div class="preload-track"><div id="preload-fill" class="preload-fill"></div></div>
+        <span id="preload-label" class="preload-label">Loading intro assets… 0%</span>
+      </div>
 
-    <!-- Floating Y2K Laptop-Style UI Panels -->
-    <div id="floating-ui-layer" class="floating-ui-layer hidden" aria-hidden="false"></div>
+      <!-- Status notice -->
+      <div id="status-toast" class="status-toast hidden" role="status" aria-live="polite"></div>
 
-    <!-- Contrast gradient scrims -->
-    <div class="scrim-top" aria-hidden="true"></div>
-    <div class="scrim-bottom" aria-hidden="true"></div>
+      <!-- Center: IDLE card & Countdown -->
+      <main class="stage-center">
+        <section id="idle-screen" class="idle-screen">
+          <div class="y2k-sticker-badge">★ Y2K SCRAPBOOK SHOWCASE ★</div>
+          <h1 id="idle-title" class="idle-title">UNVEIL</h1>
+          <p id="idle-sub" class="idle-sub">Coders' Club, GPREC • Frontend UI Workshop &amp; Portfolio Competition</p>
+          <button id="start-btn" class="start-btn" type="button">
+            <span class="start-pulse"></span>
+            <span>TAP TO BEGIN</span>
+          </button>
+          <button id="idle-direct-ar" class="ghost-btn" type="button">Open 3D / Real AR Directly →</button>
+        </section>
 
-    <!-- WebGL unavailable fallback static poster -->
+        <div id="countdown-display" class="countdown-display hidden" aria-live="assertive">
+          <span id="countdown-num" class="countdown-num">3</span>
+        </div>
+      </main>
+
+      <!-- Intro finale actions -->
+      <div id="intro-actions" class="intro-actions hidden">
+        <button id="btn-go-ar" class="ar-primary-btn" type="button">
+          <span>⌖</span> View in AR
+        </button>
+        <div class="intro-secondary-row">
+          <button id="btn-intro-replay" class="ctrl-btn" type="button">↺ Replay</button>
+          <button id="btn-intro-details" class="ctrl-btn" type="button">ⓘ Event details</button>
+        </div>
+      </div>
+
+      <!-- Skip cue hint during playback -->
+      <div id="skip-hint" class="skip-hint hidden">Tap anywhere to advance cue</div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- PHASE 2: REAL <model-viewer> 3D + AR (WebXR / Quick Look)  -->
+    <!-- ========================================================== -->
+    <section id="ar-view" class="ar-view hidden" aria-label="Real 3D and AR Model Viewer">
+      <header class="hud-top">
+        <button id="btn-back-intro" class="skip-pill-btn" type="button">← Intro</button>
+        <span id="ar-mode-badge" class="sensing-badge">3D VIEWER</span>
+      </header>
+
+      <model-viewer
+        id="mv"
+        class="mv-element"
+        src="assets/models/unveil-stage.glb"
+        ios-src="assets/models/unveil-stage.usdz"
+        ar
+        ar-modes="webxr scene-viewer quick-look"
+        ar-placement="floor"
+        ar-scale="auto"
+        camera-controls
+        autoplay
+        shadow-intensity="1"
+        shadow-softness="0.8"
+        environment-image="neutral"
+        touch-action="pan-y"
+        alt="UNVEIL 3D Scrapbook Scene"
+      >
+        <!-- Official AR trigger slot (hidden/replaced with honest status if unsupported) -->
+        <button id="mv-ar-btn" slot="ar-button" class="mv-ar-cta" type="button">
+          <span>⌖</span> View in AR
+        </button>
+
+        <!-- Minimal AR overlay bar (rendered inside WebXR dom-overlay during AR session) -->
+        <div id="ar-dom-overlay" class="ar-overlay-bar hidden" role="toolbar" aria-label="AR Controls">
+          <button id="ar-back" class="ar-ctrl-btn" type="button">← Back</button>
+          <button id="ar-reset" class="ar-ctrl-btn" type="button">↺ Reset</button>
+          <button id="ar-bigger" class="ar-ctrl-btn" type="button">＋ Big</button>
+          <button id="ar-smaller" class="ar-ctrl-btn" type="button">－ Small</button>
+          <button id="ar-details" class="ar-ctrl-btn ar-ctrl-accent" type="button">ⓘ Details</button>
+        </div>
+
+        <!-- AR Prompt shown by model-viewer when scanning floor -->
+        <div id="ar-prompt" class="mv-ar-prompt">
+          Move your phone slowly to scan the floor, then tap to place.
+        </div>
+      </model-viewer>
+
+      <!-- Non-AR unsupported status notice (only shown when canActivateAR is false) -->
+      <div id="ar-unsupported-banner" class="ar-unsupported-banner hidden" role="status">
+        <span>AR not supported on this device — showing 3D orbit viewer only.</span>
+      </div>
+
+      <!-- Model picker & Event Details bar (outside active AR session) -->
+      <footer id="viewer-footer" class="viewer-footer">
+        <div id="model-picker" class="model-picker" role="tablist" aria-label="Choose 3D Model"></div>
+        <div class="viewer-actions">
+          <button id="btn-viewer-details" class="ctrl-btn" type="button">ⓘ Event details</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- ON-DEMAND EVENT DETAILS BOTTOM SHEET (never auto-shown)    -->
+    <!-- ========================================================== -->
+    <div id="details-backdrop" class="details-backdrop hidden" aria-hidden="true"></div>
+    <aside id="details-sheet" class="details-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <span id="sheet-organizer" class="badge-line"></span>
+        <button id="sheet-close" class="sheet-close" type="button" aria-label="Close event details">✕</button>
+      </div>
+      <h2 id="sheet-title" class="title-line"></h2>
+      <p id="sheet-tagline" class="tagline-line"></p>
+      <div id="sheet-meta" class="meta-chips"></div>
+      <ul id="sheet-highlights" class="highlights-list"></ul>
+      <a id="sheet-cta" class="cta-btn hidden" href="#register" target="_blank" rel="noopener"></a>
+    </aside>
+
+    <!-- WebGL unavailable fallback -->
     <div id="webgl-fallback" class="webgl-fallback hidden" role="region" aria-label="Event Poster Fallback">
       <div class="fallback-card">
         <img id="fallback-poster-img" src="assets/images/poster-front.webp" alt="UNVEIL Event Poster" />
         <div id="fallback-event-meta" class="fallback-meta"></div>
       </div>
     </div>
-
-    <!-- Top HUD: organizer, mute button, sensing tier badge, hidden 5-tap Sync Debug zone -->
-    <header class="hud-top">
-      <div class="brand-pill">
-        <span class="brand-dot"></span>
-        <span id="hud-organizer">CODERS' CLUB • GPREC</span>
-      </div>
-      <div class="hud-right">
-        <button id="mute-btn" class="mute-btn" type="button" aria-label="Mute or unmute audio" title="Mute / Unmute">🔊</button>
-        <span id="sensing-badge" class="sensing-badge" title="Active tracking tier">READY</span>
-        <button id="fps-tap-zone" class="fps-tap-zone" aria-label="Sync Debug toggle" tabindex="-1"></button>
-      </div>
-    </header>
-
-    <!-- Sync Debug & FPS Overlay (5 taps in top-right corner) -->
-    <aside id="debug-overlay" class="debug-overlay hidden" aria-live="off">
-      <div id="debug-fps">FPS: --</div>
-      <div id="debug-tier">Quality: --</div>
-      <div id="debug-sensing">Sensing: --</div>
-      <div id="debug-sync">t=0.00s | Beat 0 | idle</div>
-      <div id="debug-counts">Decor:0 Quads:0 UI:0</div>
-    </aside>
-
-    <!-- Preload progress bar (non-blocking) -->
-    <div id="preload-bar-wrap" class="preload-wrap" aria-live="polite">
-      <div class="preload-track">
-        <div id="preload-fill" class="preload-fill"></div>
-      </div>
-      <span id="preload-label" class="preload-label">Loading 3D assets… 0%</span>
-    </div>
-
-    <!-- Camera / Audio / Permission notice banner -->
-    <div id="status-toast" class="status-toast hidden" role="status" aria-live="polite"></div>
-
-    <!-- Placement / Gesture prompt pill -->
-    <div id="prompt-pill" class="prompt-pill hidden" role="status" aria-live="polite"></div>
-
-    <!-- Center stage: IDLE CTA + Countdown numerals -->
-    <main id="stage-center" class="stage-center">
-      <section id="idle-screen" class="idle-screen">
-        <div class="y2k-sticker-badge">★ Y2K SCRAPBOOK AR ★</div>
-        <h1 id="idle-title" class="idle-title">UNVEIL</h1>
-        <p id="idle-sub" class="idle-sub">Coders' Club, GPREC • Frontend UI Workshop &amp; Portfolio Competition</p>
-        <button id="start-btn" class="start-btn" type="button">
-          <span class="start-pulse"></span>
-          <span>TAP TO BEGIN</span>
-        </button>
-        <p class="idle-hint">Unlocks music, rear camera &amp; motion parallax</p>
-      </section>
-
-      <div id="countdown-display" class="countdown-display hidden" aria-live="assertive">
-        <span id="countdown-num" class="countdown-num">3</span>
-      </div>
-    </main>
-
-    <!-- Animated Event Text Reveal Card -->
-    <section id="event-text-overlay" class="event-text-overlay hidden" aria-live="polite">
-      <div class="text-line-mask"><div class="text-line badge-line" id="reveal-organizer"></div></div>
-      <div class="text-line-mask"><h2 class="text-line title-line" id="reveal-title"></h2></div>
-      <div class="text-line-mask"><p class="text-line tagline-line" id="reveal-tagline"></p></div>
-      <div class="text-line-mask">
-        <div class="text-line meta-chips" id="reveal-meta"></div>
-      </div>
-      <div class="text-line-mask">
-        <ul class="text-line highlights-list" id="reveal-highlights"></ul>
-      </div>
-      <div class="text-line-mask">
-        <a id="reveal-cta" class="text-line cta-btn hidden" href="#register" target="_blank" rel="noopener"></a>
-      </div>
-    </section>
-
-    <!-- Bottom Thumb-Reachable Controls -->
-    <nav id="controls-bar" class="controls-bar hidden" aria-label="Scene Controls">
-      <button id="btn-scale" class="ctrl-btn" type="button" aria-label="Toggle Big or Small size">
-        <span class="ctrl-icon">⤢</span>
-        <span id="btn-scale-label">Big</span>
-      </button>
-      <button id="btn-rotate" class="ctrl-btn" type="button" aria-label="Rotate 45 degrees">
-        <span class="ctrl-icon">↻</span>
-        <span>Rotate</span>
-      </button>
-      <button id="btn-poster" class="ctrl-btn" type="button" aria-label="Hide or Show poster">
-        <span class="ctrl-icon">🖼</span>
-        <span id="btn-poster-label">Hide Poster</span>
-      </button>
-      <button id="btn-flip" class="ctrl-btn" type="button" aria-label="Flip poster">
-        <span class="ctrl-icon">⇄</span>
-        <span>Flip</span>
-      </button>
-      <button id="btn-info" class="ctrl-btn" type="button" aria-label="Show or Hide Event Info">
-        <span class="ctrl-icon">ⓘ</span>
-        <span>Info</span>
-      </button>
-      <button id="btn-replay" class="ctrl-btn ctrl-accent" type="button" aria-label="Replay reveal sequence">
-        <span class="ctrl-icon">↺</span>
-        <span>Replay</span>
-      </button>
-      <button id="btn-native-ar" class="ctrl-btn" type="button" aria-label="Open in Native AR Space">
-        <span class="ctrl-icon">⌖</span>
-        <span>AR Space</span>
-      </button>
-    </nav>
-
-    <!-- Optional Native AR / model-viewer Modal (for iOS Quick Look & Android Scene Viewer) -->
-    <div id="mv-modal" class="mv-modal hidden" role="dialog" aria-label="3D Model Viewer AR">
-      <div class="mv-card">
-        <div class="mv-header">
-          <span>3D AR Space (model-viewer)</span>
-          <button id="mv-close" class="mv-close" type="button" aria-label="Close">✕</button>
-        </div>
-        <model-viewer
-          id="mv-el"
-          src="assets/models/scrapbook-laptop.glb"
-          ar
-          ar-modes="webxr scene-viewer quick-look"
-          ar-scale="auto"
-          camera-controls
-          touch-action="pan-y"
-          auto-rotate
-          shadow-intensity="1"
-          alt="UNVEIL 3D Scrapbook Model"
-          style="width:100%;height:340px;background:#120d22;border-radius:12px;"
-        ></model-viewer>
-        <div class="mv-hint">Drag to orbit • Pinch to zoom • Tap AR icon to place on your floor</div>
-      </div>
-    </div>
-
-    <div id="skip-hint" class="skip-hint hidden">Tap anywhere to skip to next cue</div>
   </div>
 
-  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

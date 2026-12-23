@@ -1,10 +1,8 @@
 import { getEasing } from './easing.js';
 
 /**
- * Keyframe & Musical-Cue Master Timeline
- * - Driven by master clock t (seconds)
- * - Evaluates config/timeline.json keyframes into a shared state object
- * - Computes current beat number & active cue name for Sync Debug
+ * On-Page Cinematic Intro Timeline (keyframe-driven by master clock t).
+ * Runs strictly on the intro page, NOT in AR. Ends with the "View in AR" button.
  */
 export class RevealTimeline {
   constructor(timelineConfig, reducedMotion, handlers) {
@@ -63,23 +61,19 @@ export class RevealTimeline {
   }
 
   isPlayingSequence() {
-    return (
-      this.state.phase !== 'IDLE' &&
-      this.state.phase !== 'AWAITING_DROP' &&
-      this.state.phase !== 'FINALE'
-    );
+    return this.state.phase !== 'IDLE' && this.state.phase !== 'FINALE';
   }
 
   start() {
     this._triggered.clear();
-    this.state.phase = 'CAMERA_ON';
+    this.state.phase = 'INTRO';
     this._triggerCue('cameraOn');
   }
 
   replay() {
     this._triggered.clear();
     this.handlers.onResetVisuals?.();
-    this.state.phase = 'CAMERA_ON';
+    this.state.phase = 'INTRO';
     this._triggerCue('cameraOn');
   }
 
@@ -105,8 +99,8 @@ export class RevealTimeline {
 
     switch (name) {
       case 'cameraOn':
-        this.state.phase = 'CAMERA_ON';
-        this.handlers.onEnterCamera?.();
+        this.state.phase = 'INTRO';
+        this.handlers.onEnterIntro?.();
         break;
       case 'scan':
         this.state.phase = 'SCAN';
@@ -140,7 +134,6 @@ export class RevealTimeline {
         break;
       case 'titleIn':
         this.state.phase = 'TEXT';
-        this.handlers.onEnterText?.();
         break;
       case 'drop':
         this.state.phase = 'DROP';
@@ -154,16 +147,14 @@ export class RevealTimeline {
   }
 
   update(t) {
-    if (this.state.phase === 'IDLE' || this.state.phase === 'AWAITING_DROP') return;
+    if (this.state.phase === 'IDLE') return;
 
-    // Trigger any cues reached at time t
     for (const [name, cueTime] of this._orderedCues) {
       if (t >= cueTime) {
         this._triggerCue(name);
       }
     }
 
-    // Evaluate all keyframes into shared state object
     for (const kf of this.keyframes) {
       const end = kf.start + kf.duration;
       if (t < kf.start) {
