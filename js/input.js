@@ -50,6 +50,7 @@ export class InputController {
       this._gestureStart = {
         dist: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1,
         angle: Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x),
+        radius: this.sceneMgr.orbit.targetRadius,
         scale: this.sceneMgr.contentGroup.scale.x,
         rotY: this.sceneMgr.contentGroup.rotation.y,
       };
@@ -81,12 +82,19 @@ export class InputController {
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
       const angle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
 
-      const nextScale = THREE.MathUtils.clamp(
-        this._gestureStart.scale * (dist / this._gestureStart.dist),
-        0.45,
-        2.2
-      );
-      this.sceneMgr.contentGroup.scale.setScalar(nextScale);
+      const ratio = dist / this._gestureStart.dist;
+      if (this.sensingMgr.tier === 'webxr') {
+        this.sceneMgr.contentGroup.scale.setScalar(
+          THREE.MathUtils.clamp(this._gestureStart.scale * ratio, 0.35, 2.5)
+        );
+      } else {
+        // Pinch zooms camera along Z-axis around the anchored 3D scene
+        this.sceneMgr.orbit.targetRadius = THREE.MathUtils.clamp(
+          this._gestureStart.radius / ratio,
+          1.15,
+          4.2
+        );
+      }
 
       const dAngle = angle - this._gestureStart.angle;
       this.sceneMgr.contentGroup.rotation.y = this._gestureStart.rotY + dAngle;

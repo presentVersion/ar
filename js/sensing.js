@@ -37,7 +37,9 @@ export class SensingManager {
     this._tmpScale = new THREE.Vector3();
     this._raycaster = new THREE.Raycaster();
     this._ndc = new THREE.Vector2();
-    this._plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 2.1);
+    // Horizontal ground plane at y = -0.68 for real Z-axis depth placement in non-WebXR
+    this._groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.68);
+    this._lastHitResult = null;
   }
 
   _createReticle() {
@@ -93,11 +95,19 @@ export class SensingManager {
   async _startWebXR() {
     try {
       const overlayRoot = document.getElementById('app');
-      const session = await navigator.xr.requestSession('immersive-ar', {
-        requiredFeatures: ['hit-test'],
-        optionalFeatures: ['dom-overlay', 'anchors', 'plane-detection'],
-        domOverlay: { root: overlayRoot },
-      });
+      let session;
+      try {
+        session = await navigator.xr.requestSession('immersive-ar', {
+          requiredFeatures: ['hit-test'],
+          optionalFeatures: ['dom-overlay', 'anchors', 'plane-detection'],
+          domOverlay: { root: overlayRoot },
+        });
+      } catch {
+        session = await navigator.xr.requestSession('immersive-ar', {
+          requiredFeatures: ['hit-test'],
+          optionalFeatures: ['anchors'],
+        });
+      }
 
       this.xrSession = session;
       this.sceneMgr.renderer.xr.enabled = true;
@@ -105,7 +115,9 @@ export class SensingManager {
       await this.sceneMgr.renderer.xr.setSession(session);
       document.getElementById('app')?.classList.add('xr-presenting');
       this.sceneMgr._orbitEnabled = false;
-      this.sceneMgr.stageRoot.position.set(0, -0.22, -1.65);
+      this.hasPlaced = false;
+      this.xrAnchor = null;
+      this.sceneMgr.stageRoot.position.set(0, -0.68, -1.8);
 
       this.xrRefSpace = await session.requestReferenceSpace('local');
       const viewerSpace = await session.requestReferenceSpace('viewer');
@@ -158,25 +170,46 @@ export class SensingManager {
     this.sceneMgr.markDirty();
   }
 
+  async _anchorToHitResult(hitResult) {
+    if (!hitResult || !this.xrRefSpace) return;
+    const pose = hitResult.getPose(this.xrRefSpace);
+    if (!pose) return;
+    this.sceneMgr.stageRoot.position.set(
+      pose.transform.position.x,
+      pose.transform.position.y,
+      pose.transform.position.z
+    );
+    this.hasPlaced = true;
+
+    if (typeof hitResult.createAnchor === 'function') {
+      try {
+        if (this.xrAnchor) this.xrAnchor.delete();
+        this.xrAnchor = await hitResult.createAnchor();
+      } catch {
+        this.xrAnchor = null;
+      }
+    }
+  }
+
   placeAtScreenPoint(clientX, clientY) {
-    if (this.tier === 'webxr' && this.reticle.visible) {
-      this.reticle.matrix.decompose(this._tmpVec, this._tmpQuat, this._tmpScale);
-      this.sceneMgr.stageRoot.position.copy(this._tmpVec);
-      this.hasPlaced = true;
-      this.sceneMgr.markDirty();
-      return this._tmpVec.clone();
+    if (this.tier === 'webxr') {
+      if (this._lastHitResult) {
+        this._anchorToHitResult(this._lastHitResult);
+        this.sceneMgr.markDirty();
+        return this.sceneMgr.stageRoot.position.clone();
+      }
+      return null;
     }
 
-    // Sticky placement: project tap onto a plane at z = -2.1 in front of camera
+    // Non-WebXR: raycast onto horizontal ground plane (y = -0.68) for real Z-axis depth placement
     const w = window.innerWidth || 1;
     const h = window.innerHeight || 1;
     this._ndc.set((clientX / w) * 2 - 1, -(clientY / h) * 2 + 1);
     this._raycaster.setFromCamera(this._ndc, this.sceneMgr.camera);
-    this._plane.constant = 2.1;
 
-    if (this._raycaster.ray.intersectPlane(this._plane, this._tmpVec)) {
-      this._tmpVec.x = THREE.MathUtils.clamp(this._tmpVec.x, -1.1, 1.1);
-      this._tmpVec.y = THREE.MathUtils.clamp(this._tmpVec.y, -0.9, 0.7);
+    if (this._raycaster.ray.intersectPlane(this._groundPlane, this._tmpVec)) {
+      this._tmpVec.x = THREE.MathUtils.clamp(this._tmpVec.x, -1.6, 1.6);
+      this._tmpVec.z = THREE.MathUtils.clamp(this._tmpVec.z, -4.0, -1.1);
       this.sceneMgr.stageBasePos.copy(this._tmpVec);
       this.sceneMgr.stageRoot.position.copy(this._tmpVec);
       this.hasPlaced = true;
@@ -188,12 +221,29 @@ export class SensingManager {
 
   update(frame, dt) {
     if (this.tier === 'webxr' && frame && this.xrHitTestSource && this.xrRefSpace) {
+      // Keep scene world-locked to XRAnchor if available
+      if (this.xrAnchor) {
+        const anchorPose = frame.getPose(this.xrAnchor.anchorSpace, this.xrRefSpace);
+        if (anchorPose) {
+          this.sceneMgr.stageRoot.position.set(
+            anchorPose.transform.position.x,
+            anchorPose.transform.position.y,
+            anchorPose.transform.position.z
+          );
+        }
+      }
+
       const results = frame.getHitTestResults(this.xrHitTestSource);
       if (results.length > 0) {
+        this._lastHitResult = results[0];
         const pose = results[0].getPose(this.xrRefSpace);
         if (pose) {
-          this.reticle.visible = !this.hasPlaced;
+          this.reticle.visible = true;
           this.reticle.matrix.fromArray(pose.transform.matrix);
+          // Auto-ground on first real surface detection so reveal sits on the floor
+          if (!this.hasPlaced) {
+            this._anchorToHitResult(results[0]);
+          }
         }
       } else {
         this.reticle.visible = false;

@@ -56,7 +56,7 @@ export class VeilReveal {
     });
 
     this.mesh = new THREE.Mesh(geo, mat);
-    this.mesh.position.set(0, 0.02, 0.08);
+    this.mesh.position.set(0, 0.68, 0.08);
     this.mesh.visible = false;
     parentGroup.add(this.mesh);
   }

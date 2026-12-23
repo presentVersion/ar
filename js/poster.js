@@ -9,7 +9,7 @@ export class PosterDisplay {
   constructor(parentGroup, posterConfig) {
     this.config = posterConfig || {};
     this.group = new THREE.Group();
-    this.group.position.set(0, 0.02, 0);
+    this.group.position.set(0, 0.68, 0);
     this.group.visible = false;
     parentGroup.add(this.group);
 
@@ -154,7 +154,7 @@ export class PosterDisplay {
   update(dt) {
     if (!this.group.visible) return false;
     this._elapsed += dt;
-    this.group.position.y = 0.02 + Math.sin(this._elapsed * 1.8) * 0.016;
+    this.group.position.y = 0.68 + Math.sin(this._elapsed * 1.8) * 0.016;
 
     const diff = Math.abs(this._targetFlipY - this._currentFlipY);
     if (diff > 0.002) {

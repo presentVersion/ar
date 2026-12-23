@@ -52,8 +52,8 @@ export class SceneManager {
     rim.position.set(-2.0, 1.4, -1.5);
     this.scene.add(rim);
 
-    // Stage hierarchy (models stay put at stageRoot; camera orbits around target)
-    this.stageBasePos = new THREE.Vector3(0, -0.08, -2.1);
+    // Stage hierarchy: y = 0 is the real floor/surface!
+    this.stageBasePos = new THREE.Vector3(0, -0.68, -2.2);
     this.stageRoot = new THREE.Group();
     this.stageRoot.position.copy(this.stageBasePos);
     this.scene.add(this.stageRoot);
@@ -67,21 +67,21 @@ export class SceneManager {
     // Model-viewer style camera orbit state (used in non-WebXR mode)
     this.orbit = {
       azimuth: 0,
-      polar: Math.PI / 2 - 0.12,
-      radius: 2.15,
+      polar: Math.PI / 2 - 0.14,
+      radius: 2.35,
       targetAzimuth: 0,
-      targetPolar: Math.PI / 2 - 0.12,
-      targetRadius: 2.15,
+      targetPolar: Math.PI / 2 - 0.14,
+      targetRadius: 2.35,
     };
     this._orbitEnabled = true;
 
-    // Baked contact shadow + floor glow ring
+    // Baked contact shadow + floor glow ring sit right at y = 0
     this.contactShadow = this._createContactShadow();
-    this.contactShadow.position.set(0, -0.68, 0);
+    this.contactShadow.position.set(0, 0.002, 0);
     this.parallaxGroup.add(this.contactShadow);
 
     this.floorGlow = this._createFloorGlow();
-    this.floorGlow.position.set(0, -0.675, 0);
+    this.floorGlow.position.set(0, 0.004, 0);
     this.parallaxGroup.add(this.floorGlow);
 
     this._bindEvents();
@@ -221,13 +221,14 @@ export class SceneManager {
     this.orbit.radius = THREE.MathUtils.lerp(this.orbit.radius, this.orbit.targetRadius, lerp);
 
     const t = this.stageRoot.position;
+    const targetY = t.y + 0.65;
     const sinP = Math.sin(this.orbit.polar);
     this.camera.position.set(
       t.x + this.orbit.radius * sinP * Math.sin(this.orbit.azimuth),
-      t.y + this.orbit.radius * Math.cos(this.orbit.polar),
+      targetY + this.orbit.radius * Math.cos(this.orbit.polar),
       t.z + this.orbit.radius * sinP * Math.cos(this.orbit.azimuth)
     );
-    this.camera.lookAt(t.x, t.y + 0.04, t.z);
+    this.camera.lookAt(t.x, targetY, t.z);
   }
 
   resetTransform() {
@@ -236,8 +237,8 @@ export class SceneManager {
     this.contentGroup.rotation.set(0, 0, 0);
     this.contentGroup.scale.setScalar(1);
     this.orbit.targetAzimuth = 0;
-    this.orbit.targetPolar = Math.PI / 2 - 0.12;
-    this.orbit.targetRadius = 2.15;
+    this.orbit.targetPolar = Math.PI / 2 - 0.14;
+    this.orbit.targetRadius = 2.35;
     this.markDirty();
   }
 }

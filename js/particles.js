@@ -47,7 +47,7 @@ export class ParticleBurst {
     for (let i = 0; i < this.count; i++) {
       const i3 = i * 3;
       this._positions[i3] = 0;
-      this._positions[i3 + 1] = 0.05;
+      this._positions[i3 + 1] = 0.7;
       this._positions[i3 + 2] = 0.1;
 
       const theta = Math.random() * Math.PI * 2;

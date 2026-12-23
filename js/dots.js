@@ -22,7 +22,7 @@ export class DotGridEffect {
     });
 
     this.mesh = new THREE.InstancedMesh(geo, mat, this.count);
-    this.mesh.position.set(0, -0.66, 0);
+    this.mesh.position.set(0, 0.006, 0);
     this.mesh.visible = false;
     parentGroup.add(this.mesh);
 

@@ -30,7 +30,7 @@
       "name": "Polaroid Frame",
       "file": "assets/models/polaroid-frame.glb",
       "scale": 0.9,
-      "position": [-0.58, 0.08, 0.14],
+      "position": [-0.58, 0.72, 0.14],
       "rotation": [0, 0.28, 0.06],
       "animation": "ScrapbookFloat",
       "delay": 0
@@ -39,7 +39,7 @@
       "name": "Y2K Chrome Star",
       "file": "assets/models/y2k-chrome-star.glb",
       "scale": 0.85,
-      "position": [0.56, 0.42, 0.12],
+      "position": [0.56, 1.04, 0.12],
       "rotation": [0, -0.2, 0],
       "animation": "StarSpin",
       "delay": 180
@@ -48,7 +48,7 @@
       "name": "Scrapbook Laptop",
       "file": "assets/models/scrapbook-laptop.glb",
       "scale": 0.95,
-      "position": [-0.52, -0.34, 0.24],
+      "position": [-0.52, 0.28, 0.24],
       "rotation": [0.1, 0.35, 0],
       "animation": "LaptopBob",
       "delay": 340
@@ -57,7 +57,7 @@
       "name": "Pixel Trophy",
       "file": "assets/models/pixel-trophy.glb",
       "scale": 0.95,
-      "position": [0.55, -0.32, 0.20],
+      "position": [0.55, 0.28, 0.20],
       "rotation": [0, -0.32, 0],
       "animation": "TrophyBounce",
       "delay": 500

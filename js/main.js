@@ -344,6 +344,14 @@ async function bootstrap() {
     await audioClock.restart(timeline.getStartOffset());
     sceneMgr.markDirty();
   });
+
+  const mvModal = document.getElementById('mv-modal');
+  document.getElementById('btn-native-ar')?.addEventListener('click', () => {
+    mvModal?.classList.remove('hidden');
+  });
+  document.getElementById('mv-close')?.addEventListener('click', () => {
+    mvModal?.classList.add('hidden');
+  });
 }
 
 bootstrap();
