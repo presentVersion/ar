@@ -117,11 +117,21 @@ export class SensingManager {
       this.sceneMgr._orbitEnabled = false;
       this.hasPlaced = false;
       this.xrAnchor = null;
-      this.sceneMgr.stageRoot.position.set(0, -0.68, -1.8);
+      this.sceneMgr.stageRoot.visible = false;
 
-      this.xrRefSpace = await session.requestReferenceSpace('local');
+      // Use the exact referenceSpace Three.js WebXRManager renders with
+      this.xrRefSpace =
+        this.sceneMgr.renderer.xr.getReferenceSpace() ||
+        (await session.requestReferenceSpace('local-floor').catch(() => session.requestReferenceSpace('local')));
+
       const viewerSpace = await session.requestReferenceSpace('viewer');
       this.xrHitTestSource = await session.requestHitTestSource({ space: viewerSpace });
+
+      session.addEventListener('select', () => {
+        if (this._lastHitResult) {
+          this._anchorToHitResult(this._lastHitResult);
+        }
+      });
 
       session.addEventListener('end', () => {
         this.xrHitTestSource = null;
@@ -129,6 +139,7 @@ export class SensingManager {
         this.reticle.visible = false;
         this.tier = 'sticky';
         this.sceneMgr._orbitEnabled = true;
+        this.sceneMgr.stageRoot.visible = true;
         document.getElementById('app')?.classList.remove('xr-presenting');
         this.perfMgr.setSensingLabel('Sticky Touch');
       });
@@ -155,17 +166,28 @@ export class SensingManager {
 
   _onDeviceOrientation(e) {
     if (e.beta == null || e.gamma == null) return;
+    const alpha = e.alpha ?? 0;
     if (!this._baseOrientation) {
-      this._baseOrientation = { alpha: e.alpha || 0, beta: e.beta, gamma: e.gamma };
+      this._baseOrientation = { alpha, beta: e.beta, gamma: e.gamma };
     }
-    const dGamma = THREE.MathUtils.clamp((e.gamma - this._baseOrientation.gamma) * 0.012, -0.45, 0.45);
-    const dBeta = THREE.MathUtils.clamp((e.beta - this._baseOrientation.beta) * 0.008, -0.25, 0.25);
-    this._targetOffset.set(-dGamma, dBeta, 0);
-    // Keep model anchored; subtly orbit camera perspective with phone tilt
-    this.sceneMgr.orbit.targetAzimuth = THREE.MathUtils.clamp(
-      this.sceneMgr.orbit.targetAzimuth * 0.96 + dGamma * 0.08,
-      -1.35,
-      1.35
+
+    // Wrap-safe yaw delta in degrees (-180..180)
+    let dAlpha = alpha - this._baseOrientation.alpha;
+    if (dAlpha > 180) dAlpha -= 360;
+    if (dAlpha < -180) dAlpha += 360;
+    const dBeta = e.beta - this._baseOrientation.beta;
+
+    // 1:1 angular world-locking so turning the phone keeps the 3D scene anchored in space
+    this.sceneMgr.orbit.targetAzimuth = THREE.MathUtils.degToRad(-dAlpha);
+    this.sceneMgr.orbit.targetPolar = THREE.MathUtils.clamp(
+      Math.PI / 2 - 0.14 + THREE.MathUtils.degToRad(-dBeta * 0.65),
+      0.45,
+      Math.PI * 0.65
+    );
+    this._targetOffset.set(
+      THREE.MathUtils.clamp(dAlpha * 0.008, -0.45, 0.45),
+      THREE.MathUtils.clamp(dBeta * 0.006, -0.25, 0.25),
+      0
     );
     this.sceneMgr.markDirty();
   }
@@ -174,6 +196,7 @@ export class SensingManager {
     if (!hitResult || !this.xrRefSpace) return;
     const pose = hitResult.getPose(this.xrRefSpace);
     if (!pose) return;
+    this.sceneMgr.stageRoot.visible = true;
     this.sceneMgr.stageRoot.position.set(
       pose.transform.position.x,
       pose.transform.position.y,

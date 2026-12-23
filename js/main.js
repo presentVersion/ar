@@ -210,7 +210,7 @@ async function bootstrap() {
       models.startReveal();
     },
     onEnterText: () => {
-      textCtrl.showEventText(!perfMgr.reducedMotion);
+      // Event details are now opened on demand via the Info button
     },
     onEnterDrop: () => {
       if (!perfMgr.reducedMotion && shockwaveEl) {
@@ -336,7 +336,15 @@ async function bootstrap() {
     sceneMgr.markDirty();
   });
 
+  let infoOpen = false;
+  document.getElementById('btn-info')?.addEventListener('click', () => {
+    infoOpen = !infoOpen;
+    if (infoOpen) textCtrl.showEventText(!perfMgr.reducedMotion);
+    else textCtrl.hideEventText();
+  });
+
   document.getElementById('btn-replay')?.addEventListener('click', async () => {
+    infoOpen = false;
     isBig = false;
     if (btnScaleLabel) btnScaleLabel.textContent = 'Big';
     sceneMgr.resetTransform();
