@@ -255,6 +255,7 @@ async function bootstrap() {
     introView?.classList.add('hidden');
     arView?.classList.remove('hidden');
     updateARSupportState();
+    setTimeout(updateARSupportState, 300);
   }
 
   function backToIntro() {
@@ -265,14 +266,40 @@ async function bootstrap() {
 
   function updateARSupportState() {
     if (!mv) return;
+    const isSecure = window.isSecureContext;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const isAndroid = /Android/i.test(navigator.userAgent);
     const supported = Boolean(mv.canActivateAR);
+
     if (supported) {
       arUnsupportedBanner?.classList.add('hidden');
       if (mvArBtn) {
         mvArBtn.disabled = false;
         mvArBtn.innerHTML = '<span>⌖</span> View in AR';
       }
-      if (arModeBadge) arModeBadge.textContent = 'REAL AR READY';
+      if (arModeBadge) {
+        arModeBadge.textContent = isIOS ? 'QUICK LOOK AR' : 'WEBXR AR READY';
+      }
+      return;
+    }
+
+    // Never permanently lock out mobile Scene Viewer / Quick Look before async check finishes
+    if (!isSecure) {
+      arUnsupportedBanner?.classList.remove('hidden');
+      const span = arUnsupportedBanner?.querySelector('span');
+      if (span) span.textContent = 'AR camera requires HTTPS (open the Vercel/Netlify/HTTPS link on your phone).';
+      if (mvArBtn) {
+        mvArBtn.disabled = false;
+        mvArBtn.innerHTML = '<span>⌖</span> Open AR (Needs HTTPS)';
+      }
+      if (arModeBadge) arModeBadge.textContent = 'HTTPS REQUIRED';
+    } else if (isIOS || isAndroid) {
+      arUnsupportedBanner?.classList.add('hidden');
+      if (mvArBtn) {
+        mvArBtn.disabled = false;
+        mvArBtn.innerHTML = isIOS ? '<span>⌖</span> Open Quick Look AR' : '<span>⌖</span> Open AR Camera';
+      }
+      if (arModeBadge) arModeBadge.textContent = isIOS ? 'IOS QUICK LOOK' : 'ANDROID AR';
     } else {
       arUnsupportedBanner?.classList.remove('hidden');
       if (mvArBtn) {
@@ -283,10 +310,21 @@ async function bootstrap() {
     }
   }
 
-  // Wait for <model-viewer> custom element & check real AR availability
+  // Wait for <model-viewer> custom element & async WebXR capability check
   customElements.whenDefined('model-viewer').then(() => {
-    mv?.addEventListener('load', () => updateARSupportState());
+    mv?.addEventListener('load', () => {
+      updateARSupportState();
+      setTimeout(updateARSupportState, 250);
+    });
+    setTimeout(updateARSupportState, 300);
     updateARSupportState();
+  });
+
+  // Explicit click handler on View in AR slot button for reliable activation
+  mvArBtn?.addEventListener('click', () => {
+    if (mv && typeof mv.activateAR === 'function') {
+      mv.activateAR();
+    }
   });
 
   // Listen for real WebXR AR session state changes
