@@ -129,7 +129,9 @@ export class SensingManager {
 
       session.addEventListener('select', () => {
         if (this._lastHitResult) {
-          this._anchorToHitResult(this._lastHitResult);
+          this._anchorToHitResult(this._lastHitResult).then(() => {
+            this.onSelectPlace?.();
+          });
         }
       });
 
@@ -263,10 +265,6 @@ export class SensingManager {
         if (pose) {
           this.reticle.visible = true;
           this.reticle.matrix.fromArray(pose.transform.matrix);
-          // Auto-ground on first real surface detection so reveal sits on the floor
-          if (!this.hasPlaced) {
-            this._anchorToHitResult(results[0]);
-          }
         }
       } else {
         this.reticle.visible = false;

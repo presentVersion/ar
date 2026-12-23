@@ -106,6 +106,16 @@ export class InputController {
     this._pointers.delete(e.pointerId);
 
     if (!this._moved && this._pointers.size === 0) {
+      if (this.timeline.state.phase === 'AWAITING_DROP') {
+        const placed = this.sensingMgr.placeAtScreenPoint(e.clientX, e.clientY);
+        if (placed || this.sensingMgr.tier !== 'webxr') {
+          this.callbacks.onDropPlaced?.();
+        } else {
+          this.callbacks.onPrompt?.('Point at floor/table until ring appears, then tap');
+        }
+        return;
+      }
+
       if (this.timeline.isPlayingSequence()) {
         const nextT = this.timeline.getNextCueTime(this.audioClock.t);
         if (nextT !== null) {
@@ -125,7 +135,7 @@ export class InputController {
         } else {
           this._lastTapTime = now;
           this.sensingMgr.placeAtScreenPoint(e.clientX, e.clientY);
-          this.callbacks.onPrompt?.('Placed! Drag to move • Pinch to resize');
+          this.callbacks.onPrompt?.('Moved! Walk around or pinch to resize');
         }
       }
     }

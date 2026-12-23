@@ -63,7 +63,11 @@ export class RevealTimeline {
   }
 
   isPlayingSequence() {
-    return this.state.phase !== 'IDLE' && this.state.phase !== 'FINALE';
+    return (
+      this.state.phase !== 'IDLE' &&
+      this.state.phase !== 'AWAITING_DROP' &&
+      this.state.phase !== 'FINALE'
+    );
   }
 
   start() {
@@ -150,7 +154,7 @@ export class RevealTimeline {
   }
 
   update(t) {
-    if (this.state.phase === 'IDLE') return;
+    if (this.state.phase === 'IDLE' || this.state.phase === 'AWAITING_DROP') return;
 
     // Trigger any cues reached at time t
     for (const [name, cueTime] of this._orderedCues) {

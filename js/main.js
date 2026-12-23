@@ -238,8 +238,24 @@ async function bootstrap() {
     },
   });
 
+  function beginRevealAfterDrop() {
+    if (timeline.state.phase !== 'AWAITING_DROP') return;
+    sceneMgr.stageRoot.visible = true;
+    audioClock.startFromTap(timeline.getStartOffset());
+    timeline.start();
+    sceneMgr.setAnimating(true);
+    sceneMgr.markDirty();
+  }
+
+  sensingMgr.onSelectPlace = () => {
+    if (timeline.state.phase === 'AWAITING_DROP') {
+      beginRevealAfterDrop();
+    }
+  };
+
   new InputController(canvas, sceneMgr, sensingMgr, timeline, audioClock, {
     onPrompt: (msg) => showPrompt(msg, 2200),
+    onDropPlaced: () => beginRevealAfterDrop(),
   });
 
   // Pause audio & timeline when tab is hidden, resume in sync
@@ -265,9 +281,10 @@ async function bootstrap() {
     const t = audioClock.update(timeline.getSpeedMultiplier());
     timeline.update(t);
 
+    const isWaiting = timeline.isIdle() || timeline.state.phase === 'AWAITING_DROP';
     decor.setParallax(sensingMgr._currentOffset.x * 10, sensingMgr._currentOffset.y * 10);
-    decor.update(t, timeline.isIdle(), dt);
-    uiPanels.update(t, timeline.isIdle(), timeline.cues);
+    decor.update(t, isWaiting, dt);
+    uiPanels.update(t, isWaiting, timeline.cues);
 
     const posterAnim = poster.update(dt);
     const modelsAnim = models.update(dt, perfMgr.reducedMotion);
@@ -278,9 +295,10 @@ async function bootstrap() {
   };
   sceneMgr.startLoop();
 
-  // Single user tap unlocks WebXR / camera, audio, and DeviceOrientation
+  // Single user tap unlocks WebXR / camera, audio, and DeviceOrientation, then enters SCAN & DROP
   startBtn?.addEventListener('click', async () => {
     startBtn.disabled = true;
+    idleScreen?.classList.add('hidden');
 
     // 1. Try WebXR immersive-ar FIRST (do not lock rear camera with getUserMedia if WebXR is active)
     const senseRes = await sensingMgr.initAfterUserTap();
@@ -295,11 +313,17 @@ async function bootstrap() {
       }
     }
 
-    await audioClock.startFromTap(timeline.getStartOffset());
-
-    timeline.start();
+    // Wait for user to scan floor/room and tap to drop before starting the reveal
+    timeline.state.phase = 'AWAITING_DROP';
+    sceneMgr.stageRoot.visible = false;
     sceneMgr.setAnimating(true);
     sceneMgr.markDirty();
+    showPrompt(
+      senseRes.tier === 'webxr'
+        ? 'Scan floor until ring appears • Tap to drop 3D stage'
+        : 'Point at floor & tap where you want to drop the 3D stage',
+      5000
+    );
   });
 
   // Mute / Unmute button
