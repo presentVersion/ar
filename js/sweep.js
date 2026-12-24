@@ -44,7 +44,8 @@ export function sweepNavigate({ x, y, url, colors = DEFAULT_COLORS, durationMs =
   requestAnimationFrame(() => overlay.classList.add('active'));
 
   setTimeout(() => {
-    window.location.href = url;
+    const targetUrl = new URL(url, window.location.href).href;
+    window.location.assign(targetUrl);
   }, durationMs - 140);
 
   return true;

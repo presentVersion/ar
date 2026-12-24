@@ -41,6 +41,7 @@
     const watchEl = document.getElementById('wrist-watch');
 
     let isFront = false;
+    let mediaStream = null;
     let handLandmarker = null;
     let lastVideoTime = -1;
     let triggered = false;
@@ -59,10 +60,13 @@
       triggered = true;
       watchEl.classList.add('snap-hit');
       statusEl.textContent = 'Snap detected! Launching AR…';
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+      }
       sweepNavigate({
         x,
         y,
-        url: 'ar.html?autoar=1',
+        url: './ar.html?autoar=1',
         colors: ['#4c1d95', '#8b5cf6', '#60cfff', '#f5d0fe'],
         durationMs: 850,
       });
@@ -97,6 +101,7 @@
         }
       }
 
+      mediaStream = stream;
       video.srcObject = stream;
       await video.play();
 
@@ -154,12 +159,13 @@
             (mapX(pinkyMcp.x) - mapX(indexMcp.x)) * canvas.width,
             (pinkyMcp.y - indexMcp.y) * canvas.height
           );
-          // Watch band aligns perpendicular to forearm axis (wrist -> middleMcp)
+          // Watch strap runs along element Y-axis -> matches forearm angle directly so it WRAPS ACROSS the wrist!
+          // (Horizontal forearm = 0 rad -> vertical strap at 0 rad wrapping around the horizontal bone)
           const foreAngle = Math.atan2(
             (middleMcp.y - wrist.y) * canvas.height,
             (mapX(middleMcp.x) - mapX(wrist.x)) * canvas.width
           );
-          const watchAngle = foreAngle + Math.PI / 2;
+          const watchAngle = foreAngle;
 
           smoothX += (wx - smoothX) * 0.38;
           smoothY += (wy - smoothY) * 0.38;
@@ -170,15 +176,23 @@
           watchEl.classList.remove('hidden');
           watchEl.style.left = `${smoothX}px`;
           watchEl.style.top = `${smoothY}px`;
-          watchEl.style.transform = `translate(-50%, -50%) scale(${smoothScale.toFixed(3)}) rotate(${Math.max(-1.2, Math.min(1.2, smoothAngle)).toFixed(3)}rad)`;
+          watchEl.style.transform = `translate(-50%, -50%) scale(${smoothScale.toFixed(3)}) rotate(${smoothAngle.toFixed(3)}rad)`;
 
-          // Subtle landmark dots
-          ctx.fillStyle = 'rgba(96, 207, 255, 0.72)';
-          for (const lm of [wrist, thumbTip, middleTip, indexMcp, pinkyMcp]) {
-            ctx.beginPath();
-            ctx.arc(mapX(lm.x) * canvas.width, lm.y * canvas.height, 3.5, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          // Reference-video-inspired pixelated square tracking clusters around hand landmarks
+          const cols = ['#60cfff', '#e879f9', '#8b5cf6', '#f8fafc'];
+          const nowFrame = Math.floor(performance.now() / 80);
+          hand.forEach((lm, idx) => {
+            const px = mapX(lm.x) * canvas.width;
+            const py = lm.y * canvas.height;
+            const s = idx === 0 || idx === 4 || idx === 12 ? 7 : 5;
+            ctx.fillStyle = cols[(idx + nowFrame) % cols.length];
+            ctx.fillRect(px - s / 2, py - s / 2, s, s);
+            if (idx % 3 === 0) {
+              ctx.fillStyle = 'rgba(96, 207, 255, 0.55)';
+              ctx.fillRect(px + s, py - s, 3, 3);
+              ctx.fillRect(px - s - 3, py + s * 0.6, 3, 3);
+            }
+          });
 
           // Finger snap detection (normalized thumb #4 <-> middle #12 distance)
           const handSize = Math.hypot(middleMcp.x - wrist.x, middleMcp.y - wrist.y) || 0.15;
