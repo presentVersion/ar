@@ -5,107 +5,115 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#06040e" />
   <title>UNVEIL — Everyone Starts as a Draft</title>
-
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
-
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-      }
-    }
-  </script>
 </head>
 <body>
-  <div id="app" class="app-root">
-    <!-- Atmospheric Y2K background (hidden automatically during WebXR AR passthrough) -->
-    <div id="bg-wrap" class="bg-wrap" aria-hidden="true">
-      <div class="bg-layer"></div>
-      <div class="bg-glow bg-glow-a"></div>
-      <div class="bg-glow bg-glow-b"></div>
+  <div class="page-bg" aria-hidden="true"></div>
+
+  <header class="top-bar">
+    <div class="brand-pill">
+      <span class="brand-dot"></span>
+      <span>CODERS' CLUB, GPREC</span>
     </div>
+    <button id="btn-details" class="nav-pill" type="button">Event details</button>
+  </header>
 
-    <!-- Single Unified Pure Three.js 3D + Real WebXR AR Canvas -->
-    <canvas id="ar-canvas" class="mv-element"></canvas>
+  <main class="landing-shell">
+    <img
+      src="assets/images/transparent/frames/unveil-wordmark-chrome.png"
+      alt="UNVEIL"
+      class="hero-wordmark"
+    />
+    <p class="hero-tagline">Everyone starts as a draft.</p>
 
-    <!-- Top minimal bar -->
-    <header class="hud-top">
-      <div class="brand-pill">
-        <img src="assets/images/transparent/frames/unveil-wordmark-chrome.png" alt="UNVEIL" class="brand-wordmark" />
+    <section class="steps-card" aria-label="How it works">
+      <h2 class="steps-title">How to Experience UNVEIL</h2>
+      <div class="step-row">
+        <span class="step-num">1</span>
+        <div class="step-text">
+          <strong>Open the Rear Camera</strong>
+          <span>Allow camera access to start live hand tracking. No 3D model loads yet.</span>
+        </div>
       </div>
-      <div class="hud-right">
-        <button id="btn-hand-toggle" class="pill-btn" type="button">Hand Track</button>
-        <button id="mute-btn" class="icon-btn" type="button" aria-label="Mute or unmute sound">🔊</button>
+      <div class="step-row">
+        <span class="step-num">2</span>
+        <div class="step-text">
+          <strong>Show Your Open Palm</strong>
+          <span>A liquid-glass <em>AR</em> button will appear, scaled naturally to your palm.</span>
+        </div>
       </div>
-    </header>
+      <div class="step-row">
+        <span class="step-num">3</span>
+        <div class="step-text">
+          <strong>Close Your Palm to Unveil</strong>
+          <span>Make a fist to trigger the wave ripple and enter the 3D banner stand &amp; real AR viewer.</span>
+        </div>
+      </div>
+    </section>
 
-    <!-- Status / Prompt pill -->
-    <div id="ar-status-pill" class="ar-status-pill hidden" role="status"></div>
+    <a href="hand.html" class="primary-cta">Open Hand Camera →</a>
 
-    <!-- Opt-in Rear-Camera MediaPipe Hand Tracking Overlay (same viewport, paused in WebXR AR) -->
-    <div id="hand-panel" class="hand-panel hidden">
-      <div class="hand-panel-head">
-        <span>Rear Cam Hand Track</span>
-        <button id="hand-close" class="hand-close" type="button" aria-label="Close">✕</button>
-      </div>
-      <div class="hand-stage">
-        <video id="hand-video" playsinline muted autoplay></video>
-        <canvas id="hand-canvas" width="240" height="180"></canvas>
-      </div>
-      <div id="hand-status" class="hand-status">Show open palm • Pinch to trigger Reveal</div>
+    <div class="secondary-row">
+      <a href="ar.html" class="ghost-link">Skip directly to 3D / AR →</a>
     </div>
+  </main>
 
-    <button id="palm-button" class="palm-button hidden" type="button">✦ REVEAL</button>
-
-    <!-- Primary AR Trigger (Android WebXR / iOS Quick Look USDZ) -->
-    <button id="btn-ar" class="ar-cta-btn" type="button">
-      <span>⌖</span> Enter Real AR
-    </button>
-    <a id="ios-ar-link" rel="ar" href="assets/models/unveil-master.usdz" class="ar-cta-btn hidden">
-      <img src="assets/images/poster-front.webp" alt="" style="display:none;" />
-      <span>⌖</span> Open Quick Look AR
-    </a>
-
-    <!-- Normal 3D bottom bar -->
-    <footer id="bottom-bar" class="bottom-bar">
-      <button id="btn-reveal" class="dock-btn dock-accent" type="button">✦ Reveal</button>
-      <button id="btn-holo" class="dock-btn" type="button">Holo GLSL</button>
-      <button id="btn-play" class="dock-btn" type="button">Pause</button>
-      <button id="btn-details" class="dock-btn" type="button">Details</button>
-    </footer>
-
-    <!-- Live WebXR dom-overlay bar DURING active AR session -->
-    <div id="ar-dom-overlay" class="ar-overlay-bar hidden" role="toolbar" aria-label="AR Controls">
-      <button id="ar-back" class="ar-ctrl-btn" type="button">Exit</button>
-      <button id="ar-reset" class="ar-ctrl-btn" type="button">Reset</button>
-      <button id="ar-reveal" class="ar-ctrl-btn ar-ctrl-accent" type="button">Reveal</button>
-      <button id="ar-holo" class="ar-ctrl-btn" type="button">Holo</button>
-      <button id="ar-bigger" class="ar-ctrl-btn" type="button">+</button>
-      <button id="ar-smaller" class="ar-ctrl-btn" type="button">−</button>
-      <button id="ar-details" class="ar-ctrl-btn" type="button">Info</button>
+  <!-- On-Demand Event Details Bottom Sheet -->
+  <div id="details-backdrop" class="details-backdrop hidden" aria-hidden="true"></div>
+  <aside id="details-sheet" class="details-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <span id="sheet-organizer" class="badge-line"></span>
+      <button id="sheet-close" class="sheet-close" type="button" aria-label="Close">✕</button>
     </div>
+    <h2 id="sheet-title" class="title-line"></h2>
+    <p id="sheet-tagline" class="tagline-line"></p>
+    <div id="sheet-meta" class="meta-chips"></div>
+    <ul id="sheet-highlights" class="highlights-list"></ul>
+    <a id="sheet-cta" class="cta-btn hidden" href="#register" target="_blank" rel="noopener"></a>
+  </aside>
 
-    <!-- On-demand Event Details Bottom Sheet -->
-    <div id="details-backdrop" class="details-backdrop hidden" aria-hidden="true"></div>
-    <aside id="details-sheet" class="details-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-      <div class="sheet-handle" aria-hidden="true"></div>
-      <div class="sheet-header">
-        <span id="sheet-organizer" class="badge-line"></span>
-        <button id="sheet-close" class="sheet-close" type="button" aria-label="Close event details">✕</button>
-      </div>
-      <h2 id="sheet-title" class="title-line"></h2>
-      <p id="sheet-tagline" class="tagline-line"></p>
-      <div id="sheet-meta" class="meta-chips"></div>
-      <ul id="sheet-highlights" class="highlights-list"></ul>
-      <a id="sheet-cta" class="cta-btn hidden" href="#register" target="_blank" rel="noopener"></a>
-    </aside>
-  </div>
+  <script type="module">
+    const sheet = document.getElementById('details-sheet');
+    const backdrop = document.getElementById('details-backdrop');
+    const open = () => { sheet.classList.remove('hidden'); backdrop.classList.remove('hidden'); };
+    const close = () => { sheet.classList.add('hidden'); backdrop.classList.add('hidden'); };
+    document.getElementById('btn-details').addEventListener('click', open);
+    document.getElementById('sheet-close').addEventListener('click', close);
+    backdrop.addEventListener('click', close);
 
-  <script type="module" src="js/main.js"></script>
+    fetch('config/event.json')
+      .then((r) => r.json())
+      .then(({ event }) => {
+        document.getElementById('sheet-organizer').textContent = event.organizer;
+        document.getElementById('sheet-title').textContent = event.name;
+        document.getElementById('sheet-tagline').textContent = event.tagline;
+        const meta = document.getElementById('sheet-meta');
+        [event.date && `📅 ${event.date}`, event.time && `⏰ ${event.time}`, event.venue && `📍 ${event.venue}`]
+          .filter(Boolean)
+          .forEach((t) => {
+            const s = document.createElement('span');
+            s.className = 'meta-chip';
+            s.textContent = t;
+            meta.appendChild(s);
+          });
+        const ul = document.getElementById('sheet-highlights');
+        (event.highlights || []).forEach((h) => {
+          const li = document.createElement('li');
+          li.textContent = h;
+          ul.appendChild(li);
+        });
+        const cta = document.getElementById('sheet-cta');
+        if (event.ctaLabel) {
+          cta.textContent = event.ctaLabel;
+          cta.href = event.ctaUrl || '#';
+          cta.classList.remove('hidden');
+        }
+      })
+      .catch(console.error);
+  </script>
 </body>
 </html>

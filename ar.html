@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#06040e" />
+  <title>UNVEIL — 3D Banner Stand &amp; Real AR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true"></div>
+
+  <header class="top-bar">
+    <a href="hand.html" class="nav-pill">← Hand</a>
+    <a href="index.html" class="nav-pill">Home</a>
+  </header>
+
+  <div id="ar-status-pill" class="ar-status-pill hidden" role="status"></div>
+
+  <model-viewer
+    id="mv"
+    class="mv-full"
+    src="assets/models/unveil-banner-stand.glb"
+    ios-src="assets/models/unveil-banner-stand.usdz"
+    animation-name="BannerMajestic"
+    autoplay
+    ar
+    ar-modes="webxr scene-viewer quick-look"
+    ar-placement="floor"
+    ar-scale="auto"
+    camera-controls
+    camera-orbit="0deg 80deg 3.8m"
+    min-camera-orbit="auto 25deg 1.8m"
+    max-camera-orbit="auto 110deg 7m"
+    field-of-view="38deg"
+    shadow-intensity="1.15"
+    shadow-softness="0.85"
+    exposure="1.15"
+    tone-mapping="aces"
+    environment-image="neutral"
+    interaction-prompt="none"
+    touch-action="pan-y"
+    alt="UNVEIL animated architectural 3D exhibition banner stand"
+  >
+    <button id="mv-ar-btn" slot="ar-button" class="ar-cta-btn" type="button">
+      <span>⌖</span> View in AR
+    </button>
+
+    <div id="ar-dom-overlay" class="ar-overlay-bar hidden" role="toolbar" aria-label="AR Controls">
+      <button id="ar-reset" class="ar-ctrl-btn" type="button">Reset</button>
+      <button id="ar-bigger" class="ar-ctrl-btn" type="button">Bigger</button>
+      <button id="ar-smaller" class="ar-ctrl-btn" type="button">Smaller</button>
+      <button id="ar-details" class="ar-ctrl-btn ar-ctrl-accent" type="button">Details</button>
+    </div>
+
+    <div class="mv-ar-prompt">Move phone slowly to scan floor, then tap to place.</div>
+  </model-viewer>
+
+  <footer id="ar-bottom-bar" class="ar-bottom-bar">
+    <button id="btn-details" class="nav-pill" type="button">Event details</button>
+  </footer>
+
+  <!-- On-Demand Event Details Bottom Sheet -->
+  <div id="details-backdrop" class="details-backdrop hidden" aria-hidden="true"></div>
+  <aside id="details-sheet" class="details-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <span id="sheet-organizer" class="badge-line"></span>
+      <button id="sheet-close" class="sheet-close" type="button" aria-label="Close">✕</button>
+    </div>
+    <h2 id="sheet-title" class="title-line"></h2>
+    <p id="sheet-tagline" class="tagline-line"></p>
+    <div id="sheet-meta" class="meta-chips"></div>
+    <ul id="sheet-highlights" class="highlights-list"></ul>
+    <a id="sheet-cta" class="cta-btn hidden" href="#register" target="_blank" rel="noopener"></a>
+  </aside>
+
+  <script type="module">
+    const mv = document.getElementById('mv');
+    const mvArBtn = document.getElementById('mv-ar-btn');
+    const statusPill = document.getElementById('ar-status-pill');
+    const overlay = document.getElementById('ar-dom-overlay');
+    const bottomBar = document.getElementById('ar-bottom-bar');
+    const sheet = document.getElementById('details-sheet');
+    const backdrop = document.getElementById('details-backdrop');
+
+    const openSheet = () => { sheet.classList.remove('hidden'); backdrop.classList.remove('hidden'); };
+    const closeSheet = () => { sheet.classList.add('hidden'); backdrop.classList.add('hidden'); };
+    const toggleSheet = () => (sheet.classList.contains('hidden') ? openSheet() : closeSheet());
+
+    document.getElementById('btn-details').addEventListener('click', openSheet);
+    document.getElementById('ar-details').addEventListener('click', toggleSheet);
+    document.getElementById('sheet-close').addEventListener('click', closeSheet);
+    backdrop.addEventListener('click', closeSheet);
+
+    let scale = 1.0;
+    const applyScale = (n) => {
+      scale = Math.max(0.35, Math.min(2.5, n));
+      mv.scale = `${scale} ${scale} ${scale}`;
+    };
+    document.getElementById('ar-bigger').addEventListener('click', () => applyScale(scale + 0.2));
+    document.getElementById('ar-smaller').addEventListener('click', () => applyScale(scale - 0.2));
+    document.getElementById('ar-reset').addEventListener('click', () => {
+      scale = 1.0;
+      mv.scale = '1 1 1';
+      mv.cameraOrbit = '0deg 80deg 3.8m';
+      if (mv.canActivateAR && typeof mv.activateAR === 'function') mv.activateAR();
+    });
+
+    function updateARState() {
+      const isSecure = window.isSecureContext;
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      const isAndroid = /Android/i.test(navigator.userAgent);
+
+      if (mv.canActivateAR) {
+        statusPill.classList.add('hidden');
+        mvArBtn.disabled = false;
+        mvArBtn.innerHTML = '<span>⌖</span> View in AR';
+        return;
+      }
+      if (!isSecure) {
+        statusPill.textContent = 'AR camera requires HTTPS (open the Vercel/Netlify link on phone).';
+        statusPill.classList.remove('hidden');
+      } else if (isIOS || isAndroid) {
+        statusPill.classList.add('hidden');
+        mvArBtn.disabled = false;
+        mvArBtn.innerHTML = isIOS ? '<span>⌖</span> Open Quick Look AR' : '<span>⌖</span> View in AR';
+      } else {
+        statusPill.textContent = 'AR not supported on this device — showing interactive 3D banner stand.';
+        statusPill.classList.remove('hidden');
+        mvArBtn.disabled = true;
+        mvArBtn.textContent = 'AR not supported on this device';
+      }
+    }
+
+    customElements.whenDefined('model-viewer').then(() => {
+      mv.addEventListener('load', () => { updateARState(); setTimeout(updateARState, 250); });
+      setTimeout(updateARState, 300);
+      updateARState();
+    });
+
+    mvArBtn.addEventListener('click', () => {
+      if (typeof mv.activateAR === 'function') mv.activateAR();
+    });
+
+    mv.addEventListener('ar-status', (ev) => {
+      const inAR = ev.detail?.status === 'session-started' || ev.detail?.status === 'object-placed';
+      overlay.classList.toggle('hidden', !inAR);
+      bottomBar.classList.toggle('hidden', inAR);
+    });
+
+    fetch('config/event.json')
+      .then((r) => r.json())
+      .then(({ event }) => {
+        document.getElementById('sheet-organizer').textContent = event.organizer;
+        document.getElementById('sheet-title').textContent = event.name;
+        document.getElementById('sheet-tagline').textContent = event.tagline;
+        const meta = document.getElementById('sheet-meta');
+        [event.date && `📅 ${event.date}`, event.time && `⏰ ${event.time}`, event.venue && `📍 ${event.venue}`]
+          .filter(Boolean)
+          .forEach((t) => {
+            const s = document.createElement('span');
+            s.className = 'meta-chip';
+            s.textContent = t;
+            meta.appendChild(s);
+          });
+        const ul = document.getElementById('sheet-highlights');
+        (event.highlights || []).forEach((h) => {
+          const li = document.createElement('li');
+          li.textContent = h;
+          ul.appendChild(li);
+        });
+        const cta = document.getElementById('sheet-cta');
+        if (event.ctaLabel) {
+          cta.textContent = event.ctaLabel;
+          cta.href = event.ctaUrl || '#';
+          cta.classList.remove('hidden');
+        }
+      })
+      .catch(console.error);
+  </script>
+</body>
+</html>
