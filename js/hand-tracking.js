@@ -33,11 +33,22 @@ export class HandTrackingController {
     }
 
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false,
-      });
+      // Use rear camera (environment) by default; fall back to front camera if unavailable (e.g., laptop)
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false,
+        });
+        this._isFront = false;
+      } catch {
+        this.stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false,
+        });
+        this._isFront = true;
+      }
       this.videoEl.srcObject = this.stream;
+      this.videoEl.style.transform = this._isFront ? 'scaleX(-1)' : 'none';
       await this.videoEl.play();
 
       const vision = await import(
@@ -118,12 +129,15 @@ export class HandTrackingController {
       return;
     }
 
-    // Draw fingertip + palm dots
+    // Mirror X only when using front selfie camera; rear camera matches real hand position directly
+    const mapX = (nx) => (this._isFront ? 1 - nx : nx);
+
+    // Draw fingertip + palm dots directly over viewport
     if (this.ctx) {
       this.ctx.fillStyle = '#60cfff';
       for (const lm of hand) {
         this.ctx.beginPath();
-        this.ctx.arc((1 - lm.x) * w, lm.y * h, 3, 0, Math.PI * 2);
+        this.ctx.arc(mapX(lm.x) * w, lm.y * h, 4, 0, Math.PI * 2);
         this.ctx.fill();
       }
     }
@@ -133,8 +147,7 @@ export class HandTrackingController {
     const thumbTip = hand[4];
     const middleMcp = hand[9];
 
-    // Palm center estimate (screen-space mirrored)
-    const palmX = 1 - (wrist.x + middleMcp.x) * 0.5;
+    const palmX = mapX((wrist.x + middleMcp.x) * 0.5);
     const palmY = (wrist.y + middleMcp.y) * 0.5;
 
     // Count extended fingers (simple landmark Y comparison)

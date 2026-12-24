@@ -242,33 +242,48 @@ model-viewer[ar-status="object-placed"] .mv-ar-prompt { display: none; }
 }
 .dock-accent { border-color: var(--cyan); color: var(--cyan); }
 
-/* Hand tracking PiP */
+/* Full-viewport Hand Tracking overlay integrated right inside the <model-viewer> page */
 .hand-panel {
   position: absolute;
-  top: calc(max(12px, var(--safe-top)) + 52px);
-  left: 14px;
-  z-index: 25;
-  width: 196px;
-  border-radius: 14px;
-  background: rgba(10, 6, 22, 0.92);
-  border: 1px solid var(--cyan);
-  overflow: hidden;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  background: transparent;
 }
 .hand-panel-head {
+  position: absolute;
+  top: calc(max(12px, var(--safe-top)) + 48px);
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 5px 9px;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--cyan);
-  background: rgba(139, 92, 246, 0.24);
+  background: rgba(10, 6, 22, 0.86);
+  border: 1px solid rgba(96, 207, 255, 0.5);
+  pointer-events: auto;
+  white-space: nowrap;
 }
 .hand-close { background: transparent; border: none; color: var(--text); cursor: pointer; font-size: 13px; }
-.hand-stage { position: relative; width: 100%; height: 132px; background: #000; }
-.hand-stage video, .hand-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.hand-stage video { transform: scaleX(-1); opacity: 0.75; }
-.hand-status { padding: 5px 8px; font-size: 0.68rem; color: rgba(248, 250, 252, 0.82); }
+.hand-stage { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hand-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.35; }
+.hand-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hand-status {
+  position: absolute;
+  bottom: calc(max(14px, var(--safe-bottom)) + 126px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(10, 6, 22, 0.84);
+  font-size: 0.72rem;
+  color: rgba(248, 250, 252, 0.9);
+  white-space: nowrap;
+}
 
 .palm-button {
   position: absolute;
