@@ -90,7 +90,7 @@
     </div>
   </section>
 
-  <!-- Hidden AR engine (NEVER shown as a middle 3D preview page!) -->
+  <!-- Hidden AR engine (runs REAL WebXR immersive-ar directly inside Chrome — zero Google App intent!) -->
   <section id="screen-ar" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;">
     <model-viewer
       id="mv"
@@ -99,7 +99,7 @@
       animation-name="BannerMajestic"
       autoplay
       ar
-      ar-modes="webxr scene-viewer quick-look"
+      ar-modes="webxr quick-look"
       ar-placement="floor"
       ar-scale="auto"
       alt="UNVEIL exhibition banner stand"
@@ -168,35 +168,35 @@
       })
       .catch(console.error);
 
-    function getDirectARHref() {
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-      if (isIOS) return 'assets/models/unveil-banner-stand.usdz';
-      const absGlb = new URL('assets/models/unveil-banner-stand.glb', window.location.href).href;
-      const fallback = encodeURIComponent(window.location.href);
-      const title = encodeURIComponent('UNVEIL');
-      return (
-        `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(absGlb)}` +
-        `&mode=ar_only&title=${title}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;` +
-        `action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`
-      );
-    }
-
     const directArAnchor = document.getElementById('direct-ar-anchor');
     const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-    directArAnchor.href = getDirectARHref();
     if (isIOSDevice) {
+      directArAnchor.href = 'assets/models/unveil-banner-stand.usdz';
       directArAnchor.setAttribute('rel', 'ar');
       directArAnchor.appendChild(Object.assign(document.createElement('img'), { style: 'display:none;' }));
+    } else {
+      // Android Chrome: launch WebXR immersive-ar RIGHT INSIDE Chrome (no Google App intent!)
+      directArAnchor.href = '#';
+      directArAnchor.addEventListener('click', (e) => {
+        e.preventDefault();
+        launchARImmediate();
+      });
     }
 
     function launchARImmediate() {
       const mvEl = document.getElementById('mv');
-      if (window.isSecureContext && /Android/i.test(navigator.userAgent)) {
-        window.location.href = getDirectARHref();
-      } else if (window.isSecureContext && isIOSDevice) {
+      if (isIOSDevice && window.isSecureContext) {
         directArAnchor.click();
-      } else if (mvEl?.canActivateAR && typeof mvEl.activateAR === 'function') {
-        mvEl.activateAR();
+        return;
+      }
+      if (mvEl && typeof mvEl.activateAR === 'function') {
+        statusEl.textContent = 'Opening WebXR AR in Chrome…';
+        Promise.resolve(mvEl.activateAR()).catch((err) => {
+          console.warn('WebXR AR error:', err);
+          statusEl.textContent = 'WebXR AR unavailable on this browser/device.';
+        });
+      } else {
+        statusEl.textContent = 'WebXR AR requires Android Chrome (ARCore) over HTTPS.';
       }
     }
 
