@@ -1,388 +1,128 @@
-import { PerfManager } from './perf.js';
-import { BudgetManager } from './budget.js';
-import { AudioClock } from './audio.js';
-import { SceneManager } from './scene.js';
-import { DotGridEffect } from './dots.js';
-import { VeilReveal } from './veil.js';
-import { PosterDisplay } from './poster.js';
-import { ModelsManager } from './models.js';
-import { ParticleBurst } from './particles.js';
-import { DecorSystem } from './decor.js';
-import { FloatingUIPanels } from './ui-panels.js';
-import { TextController } from './text.js';
-import { RevealTimeline } from './timeline.js';
-import { ShowcaseUniverse } from './showcase.js';
 import { HandTrackingController } from './hand-tracking.js';
 import { SoundFX } from './sound.js';
 
-async function loadJSON(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to load ${url} (${res.status})`);
+async function loadConfig() {
+  const res = await fetch('config/event.json');
+  if (!res.ok) throw new Error(`Failed to load config/event.json (${res.status})`);
   return res.json();
 }
 
-function isWebGLAvailable() {
-  try {
-    const c = document.createElement('canvas');
-    return Boolean(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')));
-  } catch {
-    return false;
+function populateSheet(event = {}) {
+  const org = document.getElementById('sheet-organizer');
+  const title = document.getElementById('sheet-title');
+  const tagline = document.getElementById('sheet-tagline');
+  const meta = document.getElementById('sheet-meta');
+  const highlights = document.getElementById('sheet-highlights');
+  const cta = document.getElementById('sheet-cta');
+
+  if (org) org.textContent = event.organizer || "Coders' Club, GPREC";
+  if (title) title.textContent = event.name || 'UNVEIL';
+  if (tagline) tagline.textContent = event.tagline || 'Everyone starts as a draft.';
+
+  if (meta) {
+    meta.innerHTML = '';
+    [
+      event.date ? `📅 ${event.date}` : null,
+      event.time ? `⏰ ${event.time}` : null,
+      event.venue ? `📍 ${event.venue}` : null,
+    ].filter(Boolean).forEach((t) => {
+      const chip = document.createElement('span');
+      chip.className = 'meta-chip';
+      chip.textContent = t;
+      meta.appendChild(chip);
+    });
+  }
+
+  if (highlights) {
+    highlights.innerHTML = '';
+    (event.highlights || []).forEach((h) => {
+      const li = document.createElement('li');
+      li.textContent = h;
+      highlights.appendChild(li);
+    });
+  }
+
+  if (cta && event.ctaLabel) {
+    cta.textContent = event.ctaLabel;
+    cta.href = event.ctaUrl || '#';
+    cta.classList.remove('hidden');
   }
 }
 
 async function bootstrap() {
-  let eventConfig, timelineConfig, decorConfig, uiConfig;
+  let config;
   try {
-    [eventConfig, timelineConfig, decorConfig, uiConfig] = await Promise.all([
-      loadJSON('config/event.json'),
-      loadJSON('config/timeline.json'),
-      loadJSON('config/decor.json'),
-      loadJSON('config/ui.json'),
-    ]);
+    config = await loadConfig();
   } catch (err) {
     console.error(err);
     return;
   }
 
-  if (!isWebGLAvailable()) {
-    document.getElementById('webgl-fallback')?.classList.remove('hidden');
-    return;
-  }
+  populateSheet(config.event);
 
-  // Views
-  const introView = document.getElementById('intro-view');
-  const showcaseView = document.getElementById('showcase-view');
-  const arView = document.getElementById('ar-view');
-
-  const introCanvas = document.getElementById('intro-canvas');
-  const showcaseCanvas = document.getElementById('showcase-canvas');
-  const idleScreen = document.getElementById('idle-screen');
-  const startBtn = document.getElementById('start-btn');
-  const muteBtn = document.getElementById('mute-btn');
-  const introActions = document.getElementById('intro-actions');
-  const skipHint = document.getElementById('skip-hint');
-  const statusToast = document.getElementById('status-toast');
-  const scToast = document.getElementById('sc-toast');
-  const shockwaveEl = document.getElementById('impact-shockwave');
-  const floatingUiEl = document.getElementById('floating-ui-layer');
-  const preloadWrap = document.getElementById('preload-bar-wrap');
-  const preloadFill = document.getElementById('preload-fill');
-  const preloadLabel = document.getElementById('preload-label');
-
-  // <model-viewer> real AR elements
   const mv = document.getElementById('mv');
   const mvArBtn = document.getElementById('mv-ar-btn');
-  const arModeBadge = document.getElementById('ar-mode-badge');
-  const arDomOverlay = document.getElementById('ar-dom-overlay');
-  const arUnsupportedBanner = document.getElementById('ar-unsupported-banner');
-  const viewerFooter = document.getElementById('viewer-footer');
-
-  // Hand tracking
+  const arStatusPill = document.getElementById('ar-status-pill');
+  const arOverlay = document.getElementById('ar-dom-overlay');
+  const bottomBar = document.getElementById('bottom-bar');
+  const sheet = document.getElementById('details-sheet');
+  const backdrop = document.getElementById('details-backdrop');
   const handPanel = document.getElementById('hand-panel');
+  const playBtn = document.getElementById('btn-play');
+  const muteBtn = document.getElementById('mute-btn');
 
   const soundFX = new SoundFX();
-  const perfMgr = new PerfManager();
-  const budgetMgr = new BudgetManager(perfMgr);
-  const audioClock = new AudioClock(timelineConfig.audio);
-  const sceneMgr = new SceneManager(introCanvas, perfMgr);
-  const textCtrl = new TextController(eventConfig.event, eventConfig.countdown);
 
-  let scToastTimer = null;
-  function showScToast(msg) {
-    if (!scToast) return;
-    scToast.textContent = msg;
-    scToast.classList.remove('hidden');
-    clearTimeout(scToastTimer);
-    scToastTimer = setTimeout(() => scToast.classList.add('hidden'), 2600);
-  }
+  const openSheet = () => { sheet?.classList.remove('hidden'); backdrop?.classList.remove('hidden'); };
+  const closeSheet = () => { sheet?.classList.add('hidden'); backdrop?.classList.add('hidden'); };
+  const toggleSheet = () => (sheet?.classList.contains('hidden') ? openSheet() : closeSheet());
 
-  function showToast(msg, ms = 3600) {
-    if (!statusToast) return;
-    statusToast.textContent = msg;
-    statusToast.classList.remove('hidden');
-    setTimeout(() => statusToast.classList.add('hidden'), ms);
-  }
+  document.getElementById('btn-details')?.addEventListener('click', openSheet);
+  document.getElementById('ar-details')?.addEventListener('click', toggleSheet);
+  document.getElementById('sheet-close')?.addEventListener('click', closeSheet);
+  backdrop?.addEventListener('click', closeSheet);
 
-  audioClock.onNoAudio((note) => showToast(`Audio fallback (${note}) — running on wall clock.`));
-
-  // Intro 3D stage
-  const dots = new DotGridEffect(sceneMgr.contentGroup);
-  const veil = new VeilReveal(sceneMgr.contentGroup, eventConfig.palette);
-  const poster = new PosterDisplay(sceneMgr.contentGroup, eventConfig.poster);
-  const models = new ModelsManager(sceneMgr.contentGroup, sceneMgr.renderer, eventConfig.models);
-  const particles = new ParticleBurst(sceneMgr.contentGroup, eventConfig.palette);
-  const decor = new DecorSystem(sceneMgr.contentGroup, decorConfig, budgetMgr);
-  const uiPanels = new FloatingUIPanels(floatingUiEl, uiConfig, eventConfig, budgetMgr);
-
-  // Interactive 3D Exhibition Universe (lazy-loaded on enter)
-  const showcase = new ShowcaseUniverse(showcaseCanvas, eventConfig, soundFX, {
-    onInspect: (msg) => showScToast(msg),
-  });
-
-  // Real MediaPipe Hand Landmarker (opt-in webcam interaction, never runs in WebXR AR)
-  const handTracker = new HandTrackingController({
-    onPalmTrigger: (gesture) => {
-      soundFX.playPalmPress();
-      showcase.playStageReveal();
-      showScToast(`Hand gesture (${gesture}) → Stage Reveal!`);
-    },
-  });
-
-  budgetMgr.onDowngrade(() => {
-    decor.applyCaps();
-    uiPanels.applyCaps();
-  });
-
-  // Preload intro assets only (lazy-load showcase GLBs on open)
-  let posterProg = 0, modelsProg = 0, decorProg = 0;
-  const updatePreload = () => {
-    const pct = Math.round((posterProg * 0.25 + modelsProg * 0.55 + decorProg * 0.2) * 100);
-    if (preloadFill) preloadFill.style.width = `${pct}%`;
-    if (preloadLabel) preloadLabel.textContent = pct >= 100 ? 'Ready!' : `Loading exhibition… ${pct}%`;
-    if (pct >= 100) setTimeout(() => preloadWrap?.classList.add('done'), 400);
-  };
-
-  Promise.all([
-    poster.load((p) => { posterProg = p; updatePreload(); }),
-    models.loadAll((p) => { modelsProg = p; updatePreload(); }),
-    decor.load(timelineConfig.cues).then(() => { decorProg = 1; updatePreload(); }),
-  ]).then(() => sceneMgr.markDirty());
-
-  const timeline = new RevealTimeline(timelineConfig, perfMgr.reducedMotion, {
-    onResetVisuals: () => {
-      dots.hide(); veil.hide(); poster.hide(); models.hideAll(); particles.hide();
-      decor.reset(); uiPanels.reset(); textCtrl.hideCountdown();
-      shockwaveEl?.classList.add('hidden');
-      introActions?.classList.add('hidden');
-      skipHint?.classList.remove('hidden');
-    },
-    onEnterIntro: () => {
-      idleScreen?.classList.add('hidden');
-      skipHint?.classList.remove('hidden');
-    },
-    onEnterScan: () => dots.start(),
-    onCountdownHit: (num) => { dots.hide(); textCtrl.showCountdownStep(num); },
-    onExitCountdown: () => textCtrl.hideCountdown(),
-    onEnterVeil: () => { poster.setRevealProgress(0.25); veil.start(); },
-    onExitVeil: () => veil.hide(),
-    onEnterPoster: () => poster.show(),
-    onEnterModels: () => { poster.setRevealProgress(1); models.startReveal(); },
-    onEnterDrop: () => {
-      if (!perfMgr.reducedMotion && shockwaveEl) {
-        shockwaveEl.classList.remove('hidden');
-        setTimeout(() => shockwaveEl.classList.add('hidden'), 460);
-      }
-    },
-    onEnterFinale: () => {
-      skipHint?.classList.add('hidden');
-      introActions?.classList.remove('hidden');
-      decor.triggerFinaleBounce();
-      uiPanels.setDimmed(true);
-      if (perfMgr.allowParticles()) particles.trigger(1.6);
-    },
-    onStateTick: (state, t) => {
-      if (state.phase === 'SCAN') dots.setProgress(state.scanProgress);
-      if (state.phase === 'VEIL') veil.update(state.veilSplit, t);
-      if (state.phase === 'POSTER') poster.setRevealProgress(state.posterScale);
-    },
-  });
-
-  introCanvas?.addEventListener('click', () => {
-    if (timeline.isPlayingSequence()) {
-      const nextT = timeline.getNextCueTime(audioClock.t);
-      if (nextT !== null) {
-        audioClock.seekTo(nextT);
-        timeline.update(nextT);
-        sceneMgr.markDirty();
-      }
-    }
-  });
-
-  sceneMgr.onFrame = (dt, dtMs) => {
-    budgetMgr.recordFrame(dtMs);
-    const t = audioClock.update(timeline.getSpeedMultiplier());
-    timeline.update(t);
-    decor.update(t, timeline.isIdle(), dt);
-    uiPanels.update(t, timeline.isIdle(), timeline.cues);
-    const pA = poster.update(dt);
-    const mA = models.update(dt, perfMgr.reducedMotion);
-    const ptA = particles.update(dt);
-    perfMgr.setSyncDebug(timeline.getDebugInfo(t), budgetMgr.counts);
-    return !timeline.isIdle() || pA || mA || ptA;
-  };
-  sceneMgr.startLoop();
-
-  // ---- View Switching ----
-  function showIntro() {
-    handTracker.stop();
-    handPanel?.classList.add('hidden');
-    showcase.stop();
-    showcaseView?.classList.add('hidden');
-    arView?.classList.add('hidden');
-    introView?.classList.remove('hidden');
-    sceneMgr.startLoop();
-  }
-
-  async function openShowcase() {
-    audioClock.pause();
-    sceneMgr.stopLoop();
-    introView?.classList.add('hidden');
-    arView?.classList.add('hidden');
-    showcaseView?.classList.remove('hidden');
-    showcase.start();
-    if (!showcase.loaded) {
-      showScToast('Loading interactive 3D exhibition…');
-      await showcase.loadAll();
-      showScToast('Tap mascot parts or stage button to interact!');
-    }
-  }
-
-  function openARView() {
-    handTracker.stop();
-    handPanel?.classList.add('hidden');
-    audioClock.pause();
-    sceneMgr.stopLoop();
-    showcase.stop();
-    introView?.classList.add('hidden');
-    showcaseView?.classList.add('hidden');
-    arView?.classList.remove('hidden');
-    updateARSupportState();
-    setTimeout(updateARSupportState, 300);
-  }
-
-  function updateARSupportState() {
+  // Trigger GrandReveal clip then smoothly return to MasterFloat loop
+  let revealTimer = null;
+  function playGrandReveal() {
     if (!mv) return;
-    const isSecure = window.isSecureContext;
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-    const isAndroid = /Android/i.test(navigator.userAgent);
-
-    if (mv.canActivateAR) {
-      arUnsupportedBanner?.classList.add('hidden');
-      if (mvArBtn) { mvArBtn.disabled = false; mvArBtn.textContent = 'View in AR'; }
-      if (arModeBadge) arModeBadge.textContent = isIOS ? 'QUICK LOOK AR' : 'WEBXR AR READY';
-      return;
-    }
-
-    if (!isSecure) {
-      arUnsupportedBanner?.classList.remove('hidden');
-      const s = arUnsupportedBanner?.querySelector('span');
-      if (s) s.textContent = 'AR camera requires HTTPS (open the Vercel/Netlify/HTTPS link).';
-      if (mvArBtn) { mvArBtn.disabled = false; mvArBtn.textContent = 'Open AR (Needs HTTPS)'; }
-      if (arModeBadge) arModeBadge.textContent = 'HTTPS REQUIRED';
-    } else if (isIOS || isAndroid) {
-      arUnsupportedBanner?.classList.add('hidden');
-      if (mvArBtn) {
-        mvArBtn.disabled = false;
-        mvArBtn.textContent = isIOS ? 'Open Quick Look AR' : 'Open AR Camera';
-      }
-      if (arModeBadge) arModeBadge.textContent = isIOS ? 'IOS QUICK LOOK' : 'ANDROID AR';
-    } else {
-      arUnsupportedBanner?.classList.remove('hidden');
-      if (mvArBtn) { mvArBtn.disabled = true; mvArBtn.textContent = 'AR not supported on this device'; }
-      if (arModeBadge) arModeBadge.textContent = '3D ORBIT ONLY';
-    }
+    soundFX.playReveal();
+    clearTimeout(revealTimer);
+    mv.animationName = 'GrandReveal';
+    mv.currentTime = 0;
+    mv.play({ repetitions: 1 });
+    revealTimer = setTimeout(() => {
+      mv.animationName = 'MasterFloat';
+      mv.play();
+    }, 2400);
   }
 
-  customElements.whenDefined('model-viewer').then(() => {
-    mv?.addEventListener('load', () => { updateARSupportState(); setTimeout(updateARSupportState, 250); });
-    setTimeout(updateARSupportState, 300);
-    updateARSupportState();
-  });
+  document.getElementById('btn-reveal')?.addEventListener('click', playGrandReveal);
 
-  mvArBtn?.addEventListener('click', () => {
-    if (mv && typeof mv.activateAR === 'function') mv.activateAR();
-  });
-
-  mv?.addEventListener('ar-status', (ev) => {
-    const status = ev.detail?.status;
-    const inAR = status === 'session-started' || status === 'object-placed';
-    arDomOverlay?.classList.toggle('hidden', !inAR);
-    viewerFooter?.classList.toggle('hidden', inAR);
-    if (arModeBadge) {
-      if (status === 'object-placed') arModeBadge.textContent = 'ANCHORED IN AR';
-      else if (status === 'session-started') arModeBadge.textContent = 'SCANNING FLOOR';
-      else updateARSupportState();
-    }
-  });
-
-  let currentScale = 1.0;
-  function applyScale(next) {
-    currentScale = Math.max(0.35, Math.min(2.5, next));
-    if (mv) mv.scale = `${currentScale} ${currentScale} ${currentScale}`;
-  }
-
-  document.getElementById('ar-back')?.addEventListener('click', openShowcase);
-  document.getElementById('ar-reset')?.addEventListener('click', () => {
-    currentScale = 1.0;
-    if (mv) {
-      mv.scale = '1 1 1';
-      mv.cameraOrbit = 'auto auto auto';
-      if (mv.canActivateAR && typeof mv.activateAR === 'function') mv.activateAR();
-    }
-  });
-  document.getElementById('ar-bigger')?.addEventListener('click', () => applyScale(currentScale + 0.2));
-  document.getElementById('ar-smaller')?.addEventListener('click', () => applyScale(currentScale - 0.2));
-  document.getElementById('ar-details')?.addEventListener('click', () => textCtrl.toggleSheet());
-
-  // Navigation buttons
-  startBtn?.addEventListener('click', async () => {
-    startBtn.disabled = true;
-    await audioClock.startFromTap(timeline.getStartOffset());
-    timeline.start();
-    sceneMgr.setAnimating(true);
-    sceneMgr.markDirty();
-  });
-  muteBtn?.addEventListener('click', () => {
-    const muted = audioClock.toggleMute();
-    soundFX.setMuted(muted);
-    muteBtn.textContent = muted ? '🔇' : '🔊';
-  });
-
-  document.getElementById('btn-skip-intro')?.addEventListener('click', openShowcase);
-  document.getElementById('idle-direct-3d')?.addEventListener('click', openShowcase);
-  document.getElementById('btn-go-showcase')?.addEventListener('click', openShowcase);
-  document.getElementById('btn-sc-back')?.addEventListener('click', showIntro);
-  document.getElementById('idle-direct-ar')?.addEventListener('click', openARView);
-  document.getElementById('btn-go-ar')?.addEventListener('click', openARView);
-  document.getElementById('btn-sc-ar')?.addEventListener('click', openARView);
-  document.getElementById('btn-back-showcase')?.addEventListener('click', openShowcase);
-
-  document.getElementById('btn-intro-replay')?.addEventListener('click', async () => {
-    timeline.replay();
-    await audioClock.restart(timeline.getStartOffset());
-    sceneMgr.markDirty();
-  });
-
-  // On-demand Event Details Bottom Sheet buttons
-  document.getElementById('btn-intro-details')?.addEventListener('click', () => textCtrl.openSheet());
-  document.getElementById('btn-sc-details')?.addEventListener('click', () => textCtrl.openSheet());
-  document.getElementById('btn-viewer-details')?.addEventListener('click', () => textCtrl.openSheet());
-
-  // Interactive 3D Showcase toolbar controls
-  document.querySelectorAll('[data-mat]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-mat]').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      showcase.setMaterialMode(btn.dataset.mat);
-    });
-  });
-
-  document.getElementById('sc-reveal-btn')?.addEventListener('click', () => showcase.playStageReveal());
-  document.getElementById('sc-wave-btn')?.addEventListener('click', () => {
-    showcase.playClip('mascot:Wave', true);
-    soundFX.playWave();
-  });
-  document.getElementById('sc-ripple-btn')?.addEventListener('click', () => {
-    showcase.triggerRipple();
+  let isPlaying = true;
+  playBtn?.addEventListener('click', () => {
+    if (!mv) return;
+    isPlaying = !isPlaying;
+    if (isPlaying) mv.play();
+    else mv.pause();
+    playBtn.textContent = isPlaying ? 'Pause' : 'Play';
     soundFX.playSelect();
   });
-  const playBtn = document.getElementById('sc-play-btn');
-  playBtn?.addEventListener('click', () => {
-    showcase.setPlaying(!showcase.playing);
-    playBtn.textContent = showcase.playing ? 'Pause' : 'Play';
+
+  muteBtn?.addEventListener('click', () => {
+    const next = !soundFX.muted;
+    soundFX.setMuted(next);
+    muteBtn.textContent = next ? '🔇' : '🔊';
   });
 
-  // Hand Tracking opt-in toggle
+  // Real MediaPipe Hand Tracking (opt-in webcam, stops automatically when AR starts)
+  const handTracker = new HandTrackingController({
+    onPalmTrigger: () => {
+      soundFX.playPalmPress();
+      playGrandReveal();
+    },
+  });
+
   document.getElementById('btn-hand-toggle')?.addEventListener('click', async () => {
     if (handTracker.active) {
       handTracker.stop();
@@ -396,9 +136,82 @@ async function bootstrap() {
     handTracker.stop();
     handPanel?.classList.add('hidden');
   });
-  document.getElementById('palm-button')?.addEventListener('click', () => {
-    soundFX.playPalmPress();
-    showcase.playStageReveal();
+  document.getElementById('palm-button')?.addEventListener('click', playGrandReveal);
+
+  // Honest AR support check (never prematurely locks out mobile WebXR / Scene Viewer / Quick Look)
+  function updateARState() {
+    if (!mv) return;
+    const isSecure = window.isSecureContext;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const isAndroid = /Android/i.test(navigator.userAgent);
+
+    if (mv.canActivateAR) {
+      arStatusPill?.classList.add('hidden');
+      if (mvArBtn) { mvArBtn.disabled = false; mvArBtn.innerHTML = '<span>⌖</span> View in AR'; }
+      return;
+    }
+
+    if (!isSecure) {
+      if (arStatusPill) {
+        arStatusPill.textContent = 'AR camera requires HTTPS (open your Vercel/Netlify link on phone).';
+        arStatusPill.classList.remove('hidden');
+      }
+      if (mvArBtn) { mvArBtn.disabled = false; mvArBtn.innerHTML = '<span>⌖</span> View in AR (HTTPS)'; }
+    } else if (isIOS || isAndroid) {
+      arStatusPill?.classList.add('hidden');
+      if (mvArBtn) {
+        mvArBtn.disabled = false;
+        mvArBtn.innerHTML = isIOS ? '<span>⌖</span> Open Quick Look AR' : '<span>⌖</span> View in AR';
+      }
+    } else {
+      if (arStatusPill) {
+        arStatusPill.textContent = 'AR not supported on this device — showing interactive 3D view.';
+        arStatusPill.classList.remove('hidden');
+      }
+      if (mvArBtn) { mvArBtn.disabled = true; mvArBtn.textContent = 'AR not supported on this device'; }
+    }
+  }
+
+  customElements.whenDefined('model-viewer').then(() => {
+    mv?.addEventListener('load', () => {
+      updateARState();
+      setTimeout(updateARState, 250);
+    });
+    setTimeout(updateARState, 300);
+    updateARState();
+  });
+
+  mvArBtn?.addEventListener('click', () => {
+    handTracker.stop();
+    handPanel?.classList.add('hidden');
+    if (mv && typeof mv.activateAR === 'function') mv.activateAR();
+  });
+
+  mv?.addEventListener('ar-status', (ev) => {
+    const s = ev.detail?.status;
+    const inAR = s === 'session-started' || s === 'object-placed';
+    arOverlay?.classList.toggle('hidden', !inAR);
+    bottomBar?.classList.toggle('hidden', inAR);
+    if (inAR) {
+      handTracker.stop();
+      handPanel?.classList.add('hidden');
+    }
+  });
+
+  let scale = 1.0;
+  const applyScale = (n) => {
+    scale = Math.max(0.35, Math.min(2.5, n));
+    if (mv) mv.scale = `${scale} ${scale} ${scale}`;
+  };
+  document.getElementById('ar-bigger')?.addEventListener('click', () => applyScale(scale + 0.2));
+  document.getElementById('ar-smaller')?.addEventListener('click', () => applyScale(scale - 0.2));
+  document.getElementById('ar-reset')?.addEventListener('click', () => {
+    scale = 1.0;
+    if (mv) {
+      mv.scale = '1 1 1';
+      mv.cameraOrbit = '0deg 78deg 4.2m';
+      if (mv.canActivateAR && typeof mv.activateAR === 'function') mv.activateAR();
+    }
   });
 }
 
