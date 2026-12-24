@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#06040e" />
-  <title>UNVEIL — Hand Tracking</title>
+  <title>UNVEIL — Wrist AR Trigger</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
@@ -18,14 +18,17 @@
 
   <header class="top-bar">
     <a href="index.html" class="nav-pill">← Home</a>
-    <a href="ar.html" class="nav-pill">Skip to AR →</a>
   </header>
 
-  <!-- Liquid-glass AR button realistically scaled & positioned on the open palm -->
-  <button id="palm-ar-btn" class="palm-ar-btn hidden" type="button">AR</button>
+  <!-- Holographic wristwatch mounted on tracked wrist landmark (hand[0]) -->
+  <button id="wrist-watch" class="wrist-watch hidden" type="button" aria-label="Launch AR">
+    <span class="watch-label">UNVEIL</span>
+    <span class="watch-main">AR</span>
+    <span class="watch-sub">SNAP</span>
+  </button>
 
   <div class="hand-hud-bottom">
-    <div id="hand-status" class="hand-status-pill">Starting rear camera &amp; MediaPipe Hand Landmarker…</div>
+    <div id="hand-status" class="hand-status-pill">Starting rear camera &amp; wrist tracker…</div>
   </div>
 
   <script type="module">
@@ -35,40 +38,41 @@
     const canvas = document.getElementById('hand-canvas');
     const ctx = canvas.getContext('2d');
     const statusEl = document.getElementById('hand-status');
-    const palmBtn = document.getElementById('palm-ar-btn');
+    const watchEl = document.getElementById('wrist-watch');
 
     let isFront = false;
     let handLandmarker = null;
     let lastVideoTime = -1;
-    let palmSeen = false;
-    let palmClosedFrames = 0;
     let triggered = false;
-    let lastX = window.innerWidth / 2;
-    let lastY = window.innerHeight / 2;
-    let smoothX = lastX;
-    let smoothY = lastY;
+    let smoothX = window.innerWidth / 2;
+    let smoothY = window.innerHeight / 2;
     let smoothScale = 1;
     let smoothAngle = 0;
 
-    function triggerSweep(x, y) {
+    // Finger snap state: thumb (#4) + middle (#12) touch then flick apart rapidly
+    let wasPinched = false;
+    let pinchTime = 0;
+    let lastSnapDist = 1;
+
+    function triggerAR(x, y) {
       if (triggered) return;
       triggered = true;
-      palmBtn.classList.add('closing');
-      statusEl.textContent = 'Unveiling banner stand…';
+      watchEl.classList.add('snap-hit');
+      statusEl.textContent = 'Snap detected! Launching AR…';
       sweepNavigate({
         x,
         y,
-        url: 'ar.html',
+        url: 'ar.html?autoar=1',
         colors: ['#4c1d95', '#8b5cf6', '#60cfff', '#f5d0fe'],
-        durationMs: 950,
+        durationMs: 850,
       });
     }
 
-    palmBtn.addEventListener('click', () => triggerSweep(smoothX, smoothY));
+    watchEl.addEventListener('click', () => triggerAR(smoothX, smoothY));
 
     async function init() {
       if (!navigator.mediaDevices?.getUserMedia) {
-        statusEl.textContent = 'Camera unavailable (HTTPS required). Tap "Skip to AR →".';
+        statusEl.textContent = 'Camera unavailable (HTTPS required).';
         return;
       }
 
@@ -88,7 +92,7 @@
           isFront = true;
           video.style.transform = 'scaleX(-1)';
         } catch {
-          statusEl.textContent = 'Camera permission denied. Tap "Skip to AR →".';
+          statusEl.textContent = 'Camera permission denied.';
           return;
         }
       }
@@ -108,12 +112,12 @@
         },
         runningMode: 'VIDEO',
         numHands: 1,
-        minHandDetectionConfidence: 0.65,
-        minHandPresenceConfidence: 0.65,
-        minTrackingConfidence: 0.65,
+        minHandDetectionConfidence: 0.6,
+        minHandPresenceConfidence: 0.6,
+        minTrackingConfidence: 0.6,
       });
 
-      statusEl.textContent = 'Show your open palm to the rear camera';
+      statusEl.textContent = 'Show your wrist to the rear camera';
       loop();
     }
 
@@ -140,63 +144,64 @@
           const indexMcp = hand[5];
           const middleMcp = hand[9];
           const pinkyMcp = hand[17];
+          const thumbTip = hand[4];
+          const middleTip = hand[12];
 
-          // True palm center & width/tilt for realistic button scaling
-          const cx = mapX((wrist.x + middleMcp.x) * 0.5) * canvas.width;
-          const cy = ((wrist.y + middleMcp.y) * 0.5) * canvas.height;
-          const palmWidthPx = Math.hypot(
+          // Wrist anchor position + wrist width & orientation
+          const wx = mapX(wrist.x) * canvas.width;
+          const wy = wrist.y * canvas.height;
+          const knuckleSpan = Math.hypot(
             (mapX(pinkyMcp.x) - mapX(indexMcp.x)) * canvas.width,
             (pinkyMcp.y - indexMcp.y) * canvas.height
           );
-          const angleRad = Math.atan2(
-            (pinkyMcp.y - indexMcp.y) * canvas.height,
-            (mapX(pinkyMcp.x) - mapX(indexMcp.x)) * canvas.width
+          // Watch band aligns perpendicular to forearm axis (wrist -> middleMcp)
+          const foreAngle = Math.atan2(
+            (middleMcp.y - wrist.y) * canvas.height,
+            (mapX(middleMcp.x) - mapX(wrist.x)) * canvas.width
           );
+          const watchAngle = foreAngle + Math.PI / 2;
 
-          // Check extended fingers
-          const extended =
-            (hand[8].y < hand[6].y ? 1 : 0) +
-            (hand[12].y < hand[10].y ? 1 : 0) +
-            (hand[16].y < hand[14].y ? 1 : 0) +
-            (hand[20].y < hand[18].y ? 1 : 0);
-
-          // Smooth follow + scale relative to palm size
-          smoothX += (cx - smoothX) * 0.35;
-          smoothY += (cy - smoothY) * 0.35;
-          const targetScale = Math.max(0.65, Math.min(1.85, palmWidthPx / 95));
+          smoothX += (wx - smoothX) * 0.38;
+          smoothY += (wy - smoothY) * 0.38;
+          const targetScale = Math.max(0.6, Math.min(1.55, knuckleSpan / 108));
           smoothScale += (targetScale - smoothScale) * 0.25;
-          smoothAngle += (angleRad - smoothAngle) * 0.2;
-          lastX = smoothX;
-          lastY = smoothY;
+          smoothAngle += (watchAngle - smoothAngle) * 0.22;
 
-          // Subtle luminous landmarks
-          ctx.fillStyle = 'rgba(96, 207, 255, 0.8)';
-          for (const lm of hand) {
+          watchEl.classList.remove('hidden');
+          watchEl.style.left = `${smoothX}px`;
+          watchEl.style.top = `${smoothY}px`;
+          watchEl.style.transform = `translate(-50%, -50%) scale(${smoothScale.toFixed(3)}) rotate(${Math.max(-1.2, Math.min(1.2, smoothAngle)).toFixed(3)}rad)`;
+
+          // Subtle landmark dots
+          ctx.fillStyle = 'rgba(96, 207, 255, 0.72)';
+          for (const lm of [wrist, thumbTip, middleTip, indexMcp, pinkyMcp]) {
             ctx.beginPath();
-            ctx.arc(mapX(lm.x) * canvas.width, lm.y * canvas.height, 3, 0, Math.PI * 2);
+            ctx.arc(mapX(lm.x) * canvas.width, lm.y * canvas.height, 3.5, 0, Math.PI * 2);
             ctx.fill();
           }
 
-          if (extended >= 3) {
-            palmSeen = true;
-            palmClosedFrames = 0;
-            palmBtn.classList.remove('hidden');
-            palmBtn.style.left = `${smoothX}px`;
-            palmBtn.style.top = `${smoothY}px`;
-            palmBtn.style.transform = `translate(-50%, -50%) scale(${smoothScale.toFixed(3)}) rotate(${Math.max(-0.4, Math.min(0.4, smoothAngle)).toFixed(3)}rad)`;
-            statusEl.textContent = 'Palm locked! Close your fist to sweep into AR';
-          } else if (palmSeen && extended === 0) {
-            palmClosedFrames++;
-            palmBtn.style.transform = `translate(-50%, -50%) scale(${(smoothScale * 0.78).toFixed(3)})`;
-            if (palmClosedFrames >= 3) {
-              triggerSweep(lastX, lastY);
-              return;
-            }
+          // Finger snap detection (normalized thumb #4 <-> middle #12 distance)
+          const handSize = Math.hypot(middleMcp.x - wrist.x, middleMcp.y - wrist.y) || 0.15;
+          const snapDist = Math.hypot(thumbTip.x - middleTip.x, thumbTip.y - middleTip.y) / handSize;
+          const now = performance.now();
+
+          if (snapDist < 0.36) {
+            wasPinched = true;
+            pinchTime = now;
+            statusEl.textContent = 'Release fast to snap!';
+          } else if (wasPinched && now - pinchTime < 450 && snapDist - lastSnapDist > 0.22) {
+            wasPinched = false;
+            triggerAR(smoothX, smoothY);
+            return;
+          } else if (now - pinchTime > 550) {
+            wasPinched = false;
+            statusEl.textContent = 'Watch locked! Snap fingers to launch AR';
           }
+          lastSnapDist = snapDist;
         } else {
-          palmBtn.classList.add('hidden');
-          palmClosedFrames = 0;
-          statusEl.textContent = 'Show your open palm to the rear camera';
+          watchEl.classList.add('hidden');
+          wasPinched = false;
+          statusEl.textContent = 'Show your wrist to the rear camera';
         }
       }
 
@@ -205,7 +210,7 @@
 
     init().catch((err) => {
       console.error(err);
-      statusEl.textContent = 'Could not start hand tracking. Tap "Skip to AR →".';
+      statusEl.textContent = 'Could not start wrist tracker.';
     });
   </script>
 </body>

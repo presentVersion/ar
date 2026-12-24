@@ -33,9 +33,9 @@
     ar-placement="floor"
     ar-scale="auto"
     camera-controls
-    camera-orbit="0deg 80deg 3.8m"
-    min-camera-orbit="auto 25deg 1.8m"
-    max-camera-orbit="auto 110deg 7m"
+    camera-orbit="0deg 80deg 4.6m"
+    min-camera-orbit="auto 25deg 2.0m"
+    max-camera-orbit="auto 110deg 8m"
     field-of-view="38deg"
     shadow-intensity="1.15"
     shadow-softness="0.85"
@@ -138,7 +138,14 @@
     }
 
     customElements.whenDefined('model-viewer').then(() => {
-      mv.addEventListener('load', () => { updateARState(); setTimeout(updateARState, 250); });
+      const autoAR = new URLSearchParams(window.location.search).get('autoar') === '1';
+      mv.addEventListener('load', () => {
+        updateARState();
+        setTimeout(updateARState, 250);
+        if (autoAR && mv.canActivateAR && typeof mv.activateAR === 'function') {
+          mv.activateAR();
+        }
+      });
       setTimeout(updateARState, 300);
       updateARState();
     });

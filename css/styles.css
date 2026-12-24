@@ -245,31 +245,49 @@ html, body {
   backdrop-filter: blur(10px);
 }
 
-/* Realistically scaled liquid-glass AR button mounted on the open palm */
-.palm-ar-btn {
+/* Realistically scaled holographic wristwatch mounted on the tracked wrist */
+.wrist-watch {
   position: fixed;
   z-index: 18;
-  transform: translate(-50%, -50%) scale(1);
+  transform: translate(-50%, -50%);
   transform-origin: center;
-  min-width: 72px;
-  height: 44px;
-  padding: 0 18px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(255, 255, 255, 0.88);
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.82), rgba(96, 207, 255, 0.72));
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.85);
+  background: radial-gradient(circle at 35% 30%, rgba(139, 92, 246, 0.92), rgba(10, 6, 24, 0.92));
   color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   font-family: var(--font-display);
-  font-size: 0.9rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
   backdrop-filter: blur(14px);
-  box-shadow: 0 10px 30px rgba(139, 92, 246, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+  box-shadow:
+    0 0 0 5px rgba(96, 207, 255, 0.25),
+    0 12px 32px rgba(139, 92, 246, 0.65),
+    inset 0 1px 2px rgba(255, 255, 255, 0.6);
   cursor: pointer;
-  transition: transform 0.08s ease-out;
 }
-.palm-ar-btn.closing {
-  transform: translate(-50%, -50%) scale(0.78);
+.wrist-watch::before,
+.wrist-watch::after {
+  content: '';
+  position: absolute;
+  width: 44px;
+  height: 20px;
+  background: linear-gradient(90deg, rgba(139, 92, 246, 0.65), rgba(96, 207, 255, 0.55));
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: -1;
 }
+.wrist-watch::before { top: -16px; }
+.wrist-watch::after { bottom: -16px; }
+.watch-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.14em; color: var(--cyan); }
+.watch-main { font-size: 1.05rem; font-weight: 800; letter-spacing: 0.06em; }
+.watch-sub { font-size: 0.58rem; opacity: 0.85; letter-spacing: 0.08em; text-transform: uppercase; }
+.wrist-watch.snap-hit { transform: translate(-50%, -50%) scale(0.82); box-shadow: 0 0 42px var(--pink); }
 
 /* sweepPage 4-color radial wave ripple overlay */
 .sweep-overlay {
