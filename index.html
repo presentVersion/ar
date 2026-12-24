@@ -204,31 +204,66 @@
       })
       .catch(console.error);
 
-    // In-page sweep transition (zero page reload — NEVER resets to homepage!)
-    function playSweepTransition(x, y, onSwap) {
+    function launchAndroidSceneViewer() {
+      const absGlb = new URL('assets/models/unveil-banner-stand.glb', window.location.href).href;
+      const fallback = encodeURIComponent(window.location.href);
+      const title = encodeURIComponent('UNVEIL');
+      window.location.href =
+        `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(absGlb)}` +
+        `&mode=ar_only&title=${title}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;` +
+        `action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
+    }
+
+    // Minimal Thanos-snap particle disintegration + direct AR launch
+    function playSnapDustTransition(x, y, onDone) {
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      if (reduced) { onSwap(); return; }
+      if (reduced) { onDone(); return; }
 
-      const cx = Number.isFinite(x) ? x : window.innerWidth / 2;
-      const cy = Number.isFinite(y) ? y : window.innerHeight / 2;
-      const size = Math.hypot(Math.max(cx, window.innerWidth - cx), Math.max(cy, window.innerHeight - cy)) * 2.3;
+      const fx = document.createElement('canvas');
+      fx.width = window.innerWidth;
+      fx.height = window.innerHeight;
+      fx.style.cssText = 'position:fixed;inset:0;z-index:120;pointer-events:none;';
+      document.body.appendChild(fx);
+      const fctx = fx.getContext('2d');
 
-      const overlay = document.createElement('div');
-      overlay.className = 'sweep-overlay';
-      overlay.style.setProperty('--sx', `${cx}px`);
-      overlay.style.setProperty('--sy', `${cy}px`);
-      overlay.style.setProperty('--sr', `${size}px`);
-      overlay.style.setProperty('--c0', '#4c1d95');
-      overlay.style.setProperty('--c1', '#8b5cf6');
-      overlay.style.setProperty('--c2', '#60cfff');
-      overlay.style.setProperty('--c3', '#f5d0fe');
-      overlay.style.setProperty('--sdur', '850ms');
-      overlay.innerHTML = '<div class="sweep-ring"></div><div class="sweep-core"></div>';
-      document.body.appendChild(overlay);
+      const colors = ['#f8fafc', '#c4b5fd', '#60cfff', '#e879f9'];
+      const particles = Array.from({ length: 140 }, (_, i) => {
+        const a = Math.random() * Math.PI * 2;
+        const dist = Math.random() * 60;
+        const spd = 1.4 + Math.random() * 4.8;
+        return {
+          x: x + Math.cos(a) * dist,
+          y: y + Math.sin(a) * dist,
+          vx: Math.cos(a) * spd + (Math.random() - 0.3) * 2.2,
+          vy: Math.sin(a) * spd - 1.5 - Math.random() * 2.5,
+          size: 2 + Math.random() * 3.5,
+          life: 1,
+          color: colors[i % colors.length],
+        };
+      });
 
-      requestAnimationFrame(() => overlay.classList.add('active'));
-      setTimeout(() => onSwap(), 520);
-      setTimeout(() => overlay.remove(), 960);
+      const start = performance.now();
+      let swapped = false;
+      function tick(now) {
+        const t = (now - start) / 780;
+        fctx.clearRect(0, 0, fx.width, fx.height);
+        for (const p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy -= 0.04;
+          p.life = Math.max(0, 1 - t);
+          fctx.globalAlpha = p.life;
+          fctx.fillStyle = p.color;
+          fctx.fillRect(p.x, p.y, p.size, p.size);
+        }
+        if (t >= 0.42 && !swapped) {
+          swapped = true;
+          onDone();
+        }
+        if (t < 1) requestAnimationFrame(tick);
+        else fx.remove();
+      }
+      requestAnimationFrame(tick);
     }
 
     // ---- MediaPipe Rear-Camera Wrist Tracking ----
@@ -266,13 +301,30 @@
       if (triggered) return;
       triggered = true;
       watchEl.classList.add('snap-hit');
-      statusEl.textContent = 'Unveiling banner stand…';
+      statusEl.textContent = 'Launching AR…';
       stopHandCamera();
-      playSweepTransition(x, y, () => {
+
+      // Trigger real AR directly (no middle viewer stop!) when user gesture is active
+      const mvEl = document.getElementById('mv');
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      const isAndroid = /Android/i.test(navigator.userAgent);
+
+      playSnapDustTransition(x, y, () => {
         screenHome.classList.add('hidden');
         screenHand.classList.add('hidden');
         screenAr.classList.remove('hidden');
         updateARState();
+        if (mvEl?.canActivateAR && typeof mvEl.activateAR === 'function') {
+          mvEl.activateAR();
+        } else if (window.isSecureContext && isAndroid) {
+          launchAndroidSceneViewer();
+        } else if (window.isSecureContext && isIOS) {
+          const a = document.createElement('a');
+          a.rel = 'ar';
+          a.href = 'assets/models/unveil-banner-stand.usdz';
+          a.appendChild(document.createElement('img'));
+          a.click();
+        }
         triggered = false;
       });
     }
@@ -379,15 +431,12 @@
           watchEl.style.top = `${smoothY}px`;
           watchEl.style.transform = `translate(-50%, -50%) scale(${smoothScale.toFixed(3)}) rotate(${smoothAngle.toFixed(3)}rad)`;
 
-          const cols = ['#60cfff', '#e879f9', '#8b5cf6', '#f8fafc'];
-          const nowFrame = Math.floor(performance.now() / 80);
-          hand.forEach((lm, idx) => {
-            const px = mapX(lm.x) * canvas.width;
-            const py = lm.y * canvas.height;
-            const s = idx === 0 || idx === 4 || idx === 12 ? 7 : 5;
-            ctx.fillStyle = cols[(idx + nowFrame) % cols.length];
-            ctx.fillRect(px - s / 2, py - s / 2, s, s);
-          });
+          // Minimal wrist-only indicator ring (no messy all-finger tracing!)
+          ctx.strokeStyle = 'rgba(96, 207, 255, 0.45)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(smoothX, smoothY, Math.max(46, knuckleSpan * 0.56), 0, Math.PI * 2);
+          ctx.stroke();
 
           const handSize = Math.hypot(middleMcp.x - wrist.x, middleMcp.y - wrist.y) || 0.15;
           const snapDist = Math.hypot(thumbTip.x - middleTip.x, thumbTip.y - middleTip.y) / handSize;
