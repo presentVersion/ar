@@ -179,14 +179,15 @@
     let holoOpen = false;
     let holoAnimId = null;
 
-    // 3D wireframe + grid + voxel-dot hologram projection of the UNVEIL banner stand
+    // Jaw-dropping rotating 3D wireframe + grid + voxel + data-ring hologram
     function drawHoloFrame(now) {
       if (!holoOpen) return;
       const W = holoCanvas.width, H = holoCanvas.height;
       hctx.clearRect(0, 0, W, H);
-      const t = now * 0.0014;
-      const cx = W / 2, cy = H * 0.6;
+      const t = now * 0.0016;
+      const cx = W / 2, cy = H * 0.62;
       const cos = Math.cos(t), sin = Math.sin(t);
+      const scanY = -52 + ((t * 48) % 140);
 
       const proj = (x, y, z) => {
         const rx = x * cos - z * sin;
@@ -195,7 +196,24 @@
         return [cx + rx * p, cy - y * p, rz];
       };
 
-      // Wireframe banner stand geometry (base plinth + tall banner frame + 2 angled side wings + header)
+      // Two counter-rotating holographic energy rings (base + crown)
+      hctx.lineWidth = 1.4;
+      for (const [ry, rr, speed, col] of [
+        [-48, 66, 1.4, 'rgba(96,207,255,0.72)'],
+        [72, 48, -1.9, 'rgba(232,121,249,0.72)'],
+      ]) {
+        hctx.strokeStyle = col;
+        hctx.beginPath();
+        for (let i = 0; i <= 32; i++) {
+          const a = (i / 32) * Math.PI * 2 + t * speed;
+          const [px, py] = proj(Math.cos(a) * rr, ry, Math.sin(a) * rr * 0.72);
+          if (i === 0) hctx.moveTo(px, py);
+          else hctx.lineTo(px, py);
+        }
+        hctx.stroke();
+      }
+
+      // Wireframe banner stand + angled side wings + floating UI cards + marquee
       const edges = [
         // Base plinth
         [[-52, -55, -24], [52, -55, -24]], [[52, -55, -24], [52, -55, 24]],
@@ -207,41 +225,71 @@
         // Central banner frame
         [[-34, -46, 0], [34, -46, 0]], [[34, -46, 0], [34, 52, 0]],
         [[34, 52, 0], [-34, 52, 0]], [[-34, 52, 0], [-34, -46, 0]],
-        // Inner grid lines on banner
-        [[-34, -14, 0], [34, -14, 0]], [[-34, 18, 0], [34, 18, 0]],
-        [[-12, -46, 0], [-12, 52, 0]], [[12, -46, 0], [12, 52, 0]],
+        // Inner grid lines
+        [[-34, -22, 0], [34, -22, 0]], [[-34, 2, 0], [34, 2, 0]], [[-34, 26, 0], [34, 26, 0]],
+        [[-17, -46, 0], [-17, 52, 0]], [[0, -46, 0], [0, 52, 0]], [[17, -46, 0], [17, 52, 0]],
         // Angled side wings
         [[-36, -34, 4], [-56, -34, 20]], [[-56, -34, 20], [-56, 38, 20]], [[-56, 38, 20], [-36, 38, 4]],
         [[36, -34, 4], [56, -34, 20]], [[56, -34, 20], [56, 38, 20]], [[56, 38, 20], [36, 38, 4]],
-        // Floating UNVEIL header marquee
+        // Floating UI cards beside stand
+        [[-78, 12, 16], [-48, 12, 16]], [[-48, 12, 16], [-48, 30, 16]], [[-48, 30, 16], [-78, 30, 16]], [[-78, 30, 16], [-78, 12, 16]],
+        [[48, 2, 16], [78, 2, 16]], [[78, 2, 16], [78, 20, 16]], [[78, 20, 16], [48, 20, 16]], [[48, 20, 16], [48, 2, 16]],
+        // UNVEIL header marquee
         [[-38, 62, 0], [38, 62, 0]], [[38, 62, 0], [38, 80, 0]],
         [[38, 80, 0], [-38, 80, 0]], [[-38, 80, 0], [-38, 62, 0]],
       ];
 
-      hctx.lineWidth = 1.6;
+      // Subtle chromatic echo pass (gives real holographic depth)
+      hctx.lineWidth = 1.0;
+      hctx.strokeStyle = 'rgba(232,121,249,0.28)';
+      edges.forEach(([a, b]) => {
+        const [x1, y1] = proj(...a);
+        const [x2, y2] = proj(...b);
+        hctx.beginPath();
+        hctx.moveTo(x1 + 2, y1);
+        hctx.lineTo(x2 + 2, y2);
+        hctx.stroke();
+      });
+
+      // Primary sharp cyan/magenta wireframe pass
+      hctx.lineWidth = 1.7;
       edges.forEach(([a, b], i) => {
         const [x1, y1] = proj(...a);
         const [x2, y2] = proj(...b);
-        hctx.strokeStyle = i >= 26 ? 'rgba(232,121,249,0.92)' : 'rgba(96,207,255,0.88)';
+        const isHot = i >= 28;
+        hctx.strokeStyle = isHot ? 'rgba(232,121,249,0.95)' : 'rgba(96,207,255,0.92)';
         hctx.beginPath();
         hctx.moveTo(x1, y1);
         hctx.lineTo(x2, y2);
         hctx.stroke();
       });
 
-      // Voxel-dot matrix shimmer across the banner surface
-      for (let vy = -38; vy <= 44; vy += 14) {
-        for (let vx = -26; vx <= 26; vx += 13) {
-          const [px, py] = proj(vx, vy + Math.sin(t * 2 + vx * 0.1) * 1.5, 2);
-          hctx.fillStyle = (vx + vy) % 26 === 0 ? 'rgba(232,121,249,0.85)' : 'rgba(125,211,252,0.85)';
-          hctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+      // Voxel matrix + bright scan-wave highlight sweeping vertically
+      for (let vy = -40; vy <= 46; vy += 11) {
+        const nearScan = Math.abs(vy - scanY) < 12;
+        for (let vx = -28; vx <= 28; vx += 11) {
+          const [px, py] = proj(vx, vy + Math.sin(t * 2.5 + vx * 0.1) * 1.4, 2);
+          const sz = nearScan ? 4.2 : 2.6;
+          hctx.fillStyle = nearScan
+            ? 'rgba(255,255,255,0.98)'
+            : ((vx + vy) % 22 === 0 ? 'rgba(232,121,249,0.85)' : 'rgba(96,207,255,0.85)');
+          hctx.fillRect(px - sz / 2, py - sz / 2, sz, sz);
         }
       }
 
-      // Holographic "UNVEIL" text in center of the rotating marquee
+      // Vertical rising laser data streams inside beam
+      for (let i = 0; i < 6; i++) {
+        const lx = -30 + i * 12;
+        const ly = ((t * 90 + i * 33) % 120) - 50;
+        const [px, py] = proj(lx, ly, (i % 2 === 0 ? 18 : -18));
+        hctx.fillStyle = 'rgba(125,211,252,0.75)';
+        hctx.fillRect(px - 0.8, py, 1.6, 12);
+      }
+
+      // Glowing UNVEIL marquee title
       const [tx, ty] = proj(0, 71, 4);
-      hctx.fillStyle = '#e0f2fe';
-      hctx.font = '800 12px Syne, sans-serif';
+      hctx.fillStyle = '#ffffff';
+      hctx.font = '800 13px Syne, sans-serif';
       hctx.textAlign = 'center';
       hctx.fillText('UNVEIL', tx, ty + 4);
 
@@ -540,7 +588,8 @@
           watchEl.style.transform = `translate(-50%, -50%) scale(${smoothScale.toFixed(3)}) rotate(${smoothAngle.toFixed(3)}rad)`;
           if (holoOpen) {
             holoEl.style.left = `${smoothX}px`;
-            holoEl.style.top = `${Math.max(210, smoothY - 18)}px`;
+            holoEl.style.top = `${Math.max(195, smoothY - 14)}px`;
+            holoEl.style.transform = `translate(-50%, -100%) scale(${Math.max(0.75, Math.min(1.45, smoothScale)).toFixed(3)})`;
           }
 
           // Minimal wrist-only indicator ring (no messy all-finger tracing!)
@@ -557,14 +606,14 @@
           if (snapDist < 0.36) {
             wasPinched = true;
             pinchTime = now;
-            statusEl.textContent = 'Release fast to snap!';
+            if (!holoOpen) statusEl.textContent = 'Release fast to snap!';
           } else if (wasPinched && now - pinchTime < 450 && snapDist - lastSnapDist > 0.22) {
             wasPinched = false;
-            goToAR(smoothX, smoothY);
-            return;
-          } else if (now - pinchTime > 550) {
+            goToAR();
+            // Do NOT return — keep handLoop alive so watch & hologram stay locked to the moving wrist!
+          } else if (now - pinchTime > 550 && !holoOpen) {
             wasPinched = false;
-            statusEl.textContent = 'Watch locked! Snap fingers or tap watch for AR';
+            statusEl.textContent = 'Watch locked! Snap fingers or tap watch for hologram';
           }
           lastSnapDist = snapDist;
         } else {
