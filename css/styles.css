@@ -35,6 +35,13 @@ html, body {
   background: var(--bg);
 }
 
+.bg-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
 /* Atmospheric Y2K background */
 .bg-layer {
   position: absolute;

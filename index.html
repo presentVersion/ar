@@ -12,15 +12,26 @@
 
   <link rel="stylesheet" href="css/styles.css" />
 
-  <!-- Official Google <model-viewer> v4.0.0 -->
-  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
   <div id="app" class="app-root">
-    <!-- Single unified studio/holographic backdrop -->
-    <div class="bg-layer" aria-hidden="true"></div>
-    <div class="bg-glow bg-glow-a" aria-hidden="true"></div>
-    <div class="bg-glow bg-glow-b" aria-hidden="true"></div>
+    <!-- Atmospheric Y2K background (hidden automatically during WebXR AR passthrough) -->
+    <div id="bg-wrap" class="bg-wrap" aria-hidden="true">
+      <div class="bg-layer"></div>
+      <div class="bg-glow bg-glow-a"></div>
+      <div class="bg-glow bg-glow-b"></div>
+    </div>
+
+    <!-- Single Unified Pure Three.js 3D + Real WebXR AR Canvas -->
+    <canvas id="ar-canvas" class="mv-element"></canvas>
 
     <!-- Top minimal bar -->
     <header class="hud-top">
@@ -33,53 +44,10 @@
       </div>
     </header>
 
-    <!-- Single Unified <model-viewer> Scene (ALL models + animations in ONE GLB/USDZ) -->
-    <model-viewer
-      id="mv"
-      class="mv-element"
-      src="assets/models/unveil-master.glb"
-      ios-src="assets/models/unveil-master.usdz"
-      animation-name="MasterFloat"
-      autoplay
-      ar
-      ar-modes="webxr scene-viewer quick-look"
-      ar-placement="floor"
-      ar-scale="auto"
-      camera-controls
-      camera-orbit="0deg 78deg 5.0m"
-      min-camera-orbit="auto 25deg 2.0m"
-      max-camera-orbit="auto 110deg 9m"
-      field-of-view="38deg"
-      shadow-intensity="1.2"
-      shadow-softness="0.85"
-      exposure="1.18"
-      tone-mapping="aces"
-      environment-image="neutral"
-      interaction-prompt="none"
-      touch-action="pan-y"
-      alt="UNVEIL animated 3D exhibition scene with poster, chrome mascot, energy core, and Y2K collectibles"
-    >
-      <!-- Official AR trigger button -->
-      <button id="mv-ar-btn" slot="ar-button" class="ar-cta-btn" type="button">
-        <span>⌖</span> View in AR
-      </button>
-
-      <!-- Minimal WebXR dom-overlay bar during active AR session -->
-      <div id="ar-dom-overlay" class="ar-overlay-bar hidden" role="toolbar" aria-label="AR Controls">
-        <button id="ar-reset" class="ar-ctrl-btn" type="button">Reset</button>
-        <button id="ar-bigger" class="ar-ctrl-btn" type="button">Bigger</button>
-        <button id="ar-smaller" class="ar-ctrl-btn" type="button">Smaller</button>
-        <button id="ar-details" class="ar-ctrl-btn ar-ctrl-accent" type="button">Details</button>
-      </div>
-
-      <!-- Floor scanning prompt shown by <model-viewer> during AR session -->
-      <div class="mv-ar-prompt">Move phone slowly to scan floor, then tap to place.</div>
-    </model-viewer>
-
-    <!-- Honest unsupported-device notice -->
+    <!-- Status / Prompt pill -->
     <div id="ar-status-pill" class="ar-status-pill hidden" role="status"></div>
 
-    <!-- Opt-in MediaPipe Hand Tracking PiP (same view, never blocks AR) -->
+    <!-- Opt-in Rear-Camera MediaPipe Hand Tracking Overlay (same viewport, paused in WebXR AR) -->
     <div id="hand-panel" class="hand-panel hidden">
       <div class="hand-panel-head">
         <span>Rear Cam Hand Track</span>
@@ -92,17 +60,37 @@
       <div id="hand-status" class="hand-status">Show open palm • Pinch to trigger Reveal</div>
     </div>
 
-    <!-- Holographic palm button (only visible when real hand detected) -->
     <button id="palm-button" class="palm-button hidden" type="button">✦ REVEAL</button>
 
-    <!-- Single clean bottom action bar -->
+    <!-- Primary AR Trigger (Android WebXR / iOS Quick Look USDZ) -->
+    <button id="btn-ar" class="ar-cta-btn" type="button">
+      <span>⌖</span> Enter Real AR
+    </button>
+    <a id="ios-ar-link" rel="ar" href="assets/models/unveil-master.usdz" class="ar-cta-btn hidden">
+      <img src="assets/images/poster-front.webp" alt="" style="display:none;" />
+      <span>⌖</span> Open Quick Look AR
+    </a>
+
+    <!-- Normal 3D bottom bar -->
     <footer id="bottom-bar" class="bottom-bar">
       <button id="btn-reveal" class="dock-btn dock-accent" type="button">✦ Reveal</button>
+      <button id="btn-holo" class="dock-btn" type="button">Holo GLSL</button>
       <button id="btn-play" class="dock-btn" type="button">Pause</button>
-      <button id="btn-details" class="dock-btn" type="button">Event details</button>
+      <button id="btn-details" class="dock-btn" type="button">Details</button>
     </footer>
 
-    <!-- On-demand Event Details Bottom Sheet (NEVER auto-shown) -->
+    <!-- Live WebXR dom-overlay bar DURING active AR session -->
+    <div id="ar-dom-overlay" class="ar-overlay-bar hidden" role="toolbar" aria-label="AR Controls">
+      <button id="ar-back" class="ar-ctrl-btn" type="button">Exit</button>
+      <button id="ar-reset" class="ar-ctrl-btn" type="button">Reset</button>
+      <button id="ar-reveal" class="ar-ctrl-btn ar-ctrl-accent" type="button">Reveal</button>
+      <button id="ar-holo" class="ar-ctrl-btn" type="button">Holo</button>
+      <button id="ar-bigger" class="ar-ctrl-btn" type="button">+</button>
+      <button id="ar-smaller" class="ar-ctrl-btn" type="button">−</button>
+      <button id="ar-details" class="ar-ctrl-btn" type="button">Info</button>
+    </div>
+
+    <!-- On-demand Event Details Bottom Sheet -->
     <div id="details-backdrop" class="details-backdrop hidden" aria-hidden="true"></div>
     <aside id="details-sheet" class="details-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       <div class="sheet-handle" aria-hidden="true"></div>

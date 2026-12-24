@@ -1,3 +1,4 @@
+import { ThreeAREngine } from './three-ar.js';
 import { HandTrackingController } from './hand-tracking.js';
 import { SoundFX } from './sound.js';
 
@@ -60,18 +61,29 @@ async function bootstrap() {
 
   populateSheet(config.event);
 
-  const mv = document.getElementById('mv');
-  const mvArBtn = document.getElementById('mv-ar-btn');
-  const arStatusPill = document.getElementById('ar-status-pill');
-  const arOverlay = document.getElementById('ar-dom-overlay');
+  const canvas = document.getElementById('ar-canvas');
+  const bgWrap = document.getElementById('bg-wrap');
+  const statusPill = document.getElementById('ar-status-pill');
+  const arBtn = document.getElementById('btn-ar');
+  const iosArLink = document.getElementById('ios-ar-link');
   const bottomBar = document.getElementById('bottom-bar');
+  const arOverlay = document.getElementById('ar-dom-overlay');
+  const handPanel = document.getElementById('hand-panel');
+  const handToggle = document.getElementById('btn-hand-toggle');
   const sheet = document.getElementById('details-sheet');
   const backdrop = document.getElementById('details-backdrop');
-  const handPanel = document.getElementById('hand-panel');
   const playBtn = document.getElementById('btn-play');
   const muteBtn = document.getElementById('mute-btn');
+  const holoBtn = document.getElementById('btn-holo');
 
   const soundFX = new SoundFX();
+
+  function showStatus(msg, ms = 3200) {
+    if (!statusPill) return;
+    statusPill.textContent = msg;
+    statusPill.classList.remove('hidden');
+    if (ms > 0) setTimeout(() => statusPill.classList.add('hidden'), ms);
+  }
 
   const openSheet = () => { sheet?.classList.remove('hidden'); backdrop?.classList.remove('hidden'); };
   const closeSheet = () => { sheet?.classList.add('hidden'); backdrop?.classList.add('hidden'); };
@@ -82,48 +94,58 @@ async function bootstrap() {
   document.getElementById('sheet-close')?.addEventListener('click', closeSheet);
   backdrop?.addEventListener('click', closeSheet);
 
-  // Trigger GrandReveal clip then smoothly return to MasterFloat loop
-  let revealTimer = null;
-  function playGrandReveal() {
-    if (!mv) return;
-    soundFX.playReveal();
-    clearTimeout(revealTimer);
-    mv.animationName = 'GrandReveal';
-    mv.currentTime = 0;
-    mv.play({ repetitions: 1 });
-    revealTimer = setTimeout(() => {
-      mv.animationName = 'MasterFloat';
-      mv.play();
-    }, 2400);
-  }
-
-  document.getElementById('btn-reveal')?.addEventListener('click', playGrandReveal);
-
-  let isPlaying = true;
-  playBtn?.addEventListener('click', () => {
-    if (!mv) return;
-    isPlaying = !isPlaying;
-    if (isPlaying) mv.play();
-    else mv.pause();
-    playBtn.textContent = isPlaying ? 'Pause' : 'Play';
-    soundFX.playSelect();
-  });
-
-  muteBtn?.addEventListener('click', () => {
-    const next = !soundFX.muted;
-    soundFX.setMuted(next);
-    muteBtn.textContent = next ? '🔇' : '🔊';
-  });
-
-  // Real MediaPipe Hand Tracking (opt-in webcam, stops automatically when AR starts)
-  const handTracker = new HandTrackingController({
-    onPalmTrigger: () => {
-      soundFX.playPalmPress();
-      playGrandReveal();
+  const engine = new ThreeAREngine(canvas, soundFX, {
+    onLoaded: () => showStatus('Tap the 3D model to interact!', 2800),
+    onStatus: (msg) => showStatus(msg, 2400),
+    onARState: (state) => {
+      if (state === 'scanning') {
+        bgWrap?.classList.add('hidden');
+        arBtn?.classList.add('hidden');
+        bottomBar?.classList.add('hidden');
+        arOverlay?.classList.remove('hidden');
+        handToggle?.classList.add('hidden');
+        showStatus('Move phone to scan floor, then tap reticle to place', 0);
+      } else if (state === 'placed') {
+        showStatus('Anchored! Walk around or tap model to trigger Reveal!', 3200);
+      } else if (state === 'ended') {
+        bgWrap?.classList.remove('hidden');
+        arBtn?.classList.remove('hidden');
+        bottomBar?.classList.remove('hidden');
+        arOverlay?.classList.add('hidden');
+        handToggle?.classList.remove('hidden');
+        statusPill?.classList.add('hidden');
+      }
     },
   });
 
-  document.getElementById('btn-hand-toggle')?.addEventListener('click', async () => {
+  engine.start();
+  await engine.loadModel('assets/models/unveil-master.glb');
+
+  // Check real platform AR support
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  const xrSupported = await engine.checkARSupport();
+
+  if (isIOS) {
+    arBtn?.classList.add('hidden');
+    iosArLink?.classList.remove('hidden');
+  } else if (!xrSupported) {
+    if (arBtn) {
+      arBtn.disabled = true;
+      arBtn.textContent = 'AR not supported on this device';
+    }
+    showStatus('Interactive 3D mode (WebXR AR requires Android Chrome + HTTPS + ARCore)', 0);
+  }
+
+  // Real MediaPipe Hand Tracking (rear camera over 3D viewport, paused during WebXR AR)
+  const handTracker = new HandTrackingController({
+    onPalmTrigger: () => {
+      soundFX.playPalmPress();
+      engine.triggerReveal();
+      showStatus('Hand pinch detected → GrandReveal!', 2400);
+    },
+  });
+
+  handToggle?.addEventListener('click', async () => {
     if (handTracker.active) {
       handTracker.stop();
       handPanel?.classList.add('hidden');
@@ -136,82 +158,38 @@ async function bootstrap() {
     handTracker.stop();
     handPanel?.classList.add('hidden');
   });
-  document.getElementById('palm-button')?.addEventListener('click', playGrandReveal);
+  document.getElementById('palm-button')?.addEventListener('click', () => engine.triggerReveal());
 
-  // Honest AR support check (never prematurely locks out mobile WebXR / Scene Viewer / Quick Look)
-  function updateARState() {
-    if (!mv) return;
-    const isSecure = window.isSecureContext;
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-    const isAndroid = /Android/i.test(navigator.userAgent);
-
-    if (mv.canActivateAR) {
-      arStatusPill?.classList.add('hidden');
-      if (mvArBtn) { mvArBtn.disabled = false; mvArBtn.innerHTML = '<span>⌖</span> View in AR'; }
-      return;
-    }
-
-    if (!isSecure) {
-      if (arStatusPill) {
-        arStatusPill.textContent = 'AR camera requires HTTPS (open your Vercel/Netlify link on phone).';
-        arStatusPill.classList.remove('hidden');
-      }
-      if (mvArBtn) { mvArBtn.disabled = false; mvArBtn.innerHTML = '<span>⌖</span> View in AR (HTTPS)'; }
-    } else if (isIOS || isAndroid) {
-      arStatusPill?.classList.add('hidden');
-      if (mvArBtn) {
-        mvArBtn.disabled = false;
-        mvArBtn.innerHTML = isIOS ? '<span>⌖</span> Open Quick Look AR' : '<span>⌖</span> View in AR';
-      }
-    } else {
-      if (arStatusPill) {
-        arStatusPill.textContent = 'AR not supported on this device — showing interactive 3D view.';
-        arStatusPill.classList.remove('hidden');
-      }
-      if (mvArBtn) { mvArBtn.disabled = true; mvArBtn.textContent = 'AR not supported on this device'; }
-    }
-  }
-
-  customElements.whenDefined('model-viewer').then(() => {
-    mv?.addEventListener('load', () => {
-      updateARState();
-      setTimeout(updateARState, 250);
-    });
-    setTimeout(updateARState, 300);
-    updateARState();
-  });
-
-  mvArBtn?.addEventListener('click', () => {
+  // Enter Real WebXR AR
+  arBtn?.addEventListener('click', async () => {
     handTracker.stop();
     handPanel?.classList.add('hidden');
-    if (mv && typeof mv.activateAR === 'function') mv.activateAR();
+    const res = await engine.startAR();
+    if (!res.ok) showStatus(res.reason, 4200);
   });
 
-  mv?.addEventListener('ar-status', (ev) => {
-    const s = ev.detail?.status;
-    const inAR = s === 'session-started' || s === 'object-placed';
-    arOverlay?.classList.toggle('hidden', !inAR);
-    bottomBar?.classList.toggle('hidden', inAR);
-    if (inAR) {
-      handTracker.stop();
-      handPanel?.classList.add('hidden');
-    }
-  });
+  // Live AR dom-overlay controls (work INSIDE the active WebXR AR session!)
+  document.getElementById('ar-back')?.addEventListener('click', () => engine.stopAR());
+  document.getElementById('ar-reset')?.addEventListener('click', () => engine.resetPlacement());
+  document.getElementById('ar-reveal')?.addEventListener('click', () => engine.triggerReveal());
+  document.getElementById('ar-holo')?.addEventListener('click', () => engine.toggleHoloShader());
+  document.getElementById('ar-bigger')?.addEventListener('click', () => engine.setScale(engine.scale + 0.2));
+  document.getElementById('ar-smaller')?.addEventListener('click', () => engine.setScale(engine.scale - 0.2));
 
-  let scale = 1.0;
-  const applyScale = (n) => {
-    scale = Math.max(0.35, Math.min(2.5, n));
-    if (mv) mv.scale = `${scale} ${scale} ${scale}`;
-  };
-  document.getElementById('ar-bigger')?.addEventListener('click', () => applyScale(scale + 0.2));
-  document.getElementById('ar-smaller')?.addEventListener('click', () => applyScale(scale - 0.2));
-  document.getElementById('ar-reset')?.addEventListener('click', () => {
-    scale = 1.0;
-    if (mv) {
-      mv.scale = '1 1 1';
-      mv.cameraOrbit = '0deg 78deg 4.2m';
-      if (mv.canActivateAR && typeof mv.activateAR === 'function') mv.activateAR();
-    }
+  // Normal 3D dock controls
+  document.getElementById('btn-reveal')?.addEventListener('click', () => engine.triggerReveal());
+  holoBtn?.addEventListener('click', () => {
+    const active = engine.toggleHoloShader();
+    holoBtn.textContent = active ? 'Original' : 'Holo GLSL';
+  });
+  playBtn?.addEventListener('click', () => {
+    const playing = engine.togglePlay();
+    playBtn.textContent = playing ? 'Pause' : 'Play';
+  });
+  muteBtn?.addEventListener('click', () => {
+    const next = !soundFX.muted;
+    soundFX.setMuted(next);
+    muteBtn.textContent = next ? '🔇' : '🔊';
   });
 }
 
