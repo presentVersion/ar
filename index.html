@@ -80,6 +80,11 @@
       <span class="watch-sub">SNAP</span>
     </button>
 
+    <!-- Guaranteed real-gesture AR anchor revealed right after snap/sweep (no 3D preview box!) -->
+    <a id="direct-ar-anchor" class="ar-cta-btn hidden" href="#" style="bottom:50%;transform:translate(-50%,50%);">
+      <span>⌖</span> Open AR Now
+    </a>
+
     <div class="hand-hud-bottom">
       <div id="hand-status" class="hand-status-pill">Starting rear camera &amp; wrist tracker…</div>
     </div>
@@ -163,14 +168,36 @@
       })
       .catch(console.error);
 
-    function launchAndroidSceneViewer() {
+    function getDirectARHref() {
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      if (isIOS) return 'assets/models/unveil-banner-stand.usdz';
       const absGlb = new URL('assets/models/unveil-banner-stand.glb', window.location.href).href;
       const fallback = encodeURIComponent(window.location.href);
       const title = encodeURIComponent('UNVEIL');
-      window.location.href =
+      return (
         `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(absGlb)}` +
         `&mode=ar_only&title=${title}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;` +
-        `action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
+        `action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`
+      );
+    }
+
+    const directArAnchor = document.getElementById('direct-ar-anchor');
+    const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    directArAnchor.href = getDirectARHref();
+    if (isIOSDevice) {
+      directArAnchor.setAttribute('rel', 'ar');
+      directArAnchor.appendChild(Object.assign(document.createElement('img'), { style: 'display:none;' }));
+    }
+
+    function launchARImmediate() {
+      const mvEl = document.getElementById('mv');
+      if (window.isSecureContext && /Android/i.test(navigator.userAgent)) {
+        window.location.href = getDirectARHref();
+      } else if (window.isSecureContext && isIOSDevice) {
+        directArAnchor.click();
+      } else if (mvEl?.canActivateAR && typeof mvEl.activateAR === 'function') {
+        mvEl.activateAR();
+      }
     }
 
     // Refined soft glowing dust motes (curl drift + radial alpha fade) -> 4-color liquid sweep -> direct AR
@@ -270,7 +297,9 @@
           requestAnimationFrame(tick);
         } else {
           fx.remove();
-          setTimeout(() => overlay.remove(), 400);
+          overlay.style.transition = 'opacity 0.3s ease';
+          overlay.style.opacity = '0';
+          setTimeout(() => overlay.remove(), 320);
         }
       }
       requestAnimationFrame(tick);
@@ -307,38 +336,31 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
 
-    function goToAR(x, y) {
+    function goToAR(x, y, fromUserTap = false) {
       if (triggered) return;
       triggered = true;
       watchEl.classList.add('snap-hit');
-      statusEl.textContent = 'Launching AR…';
       stopHandCamera();
 
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-      const isAndroid = /Android/i.test(navigator.userAgent);
-      const mvEl = document.getElementById('mv');
+      // If triggered by a real tap on the watch, launch native AR SYNCHRONOUSLY so Chrome allows it!
+      if (fromUserTap) {
+        statusEl.textContent = 'Opening AR…';
+        launchARImmediate();
+        directArAnchor.classList.remove('hidden');
+        setTimeout(() => { triggered = false; }, 1200);
+        return;
+      }
 
-      // Refined glowing dust motes + 4-color liquid sweep -> DIRECT native AR (NO middle 3D preview page!)
+      // If triggered by a finger snap (inside rAF, where Chrome blocks async intent://),
+      // play the smooth glowing dust + sweep wave and reveal the real-gesture Open AR button (no black lock, no 3D preview!)
+      statusEl.textContent = 'Tap Open AR Now to launch camera';
       playRefinedDustAndSweep(x, y, () => {
-        if (window.isSecureContext && isAndroid) {
-          launchAndroidSceneViewer();
-        } else if (window.isSecureContext && isIOS) {
-          const a = document.createElement('a');
-          a.rel = 'ar';
-          a.href = 'assets/models/unveil-banner-stand.usdz';
-          a.appendChild(document.createElement('img'));
-          a.click();
-        } else if (mvEl?.canActivateAR && typeof mvEl.activateAR === 'function') {
-          mvEl.activateAR();
-        } else {
-          // Stay cleanly on hand screen with honest message (never show middle 3D viewer!)
-          statusEl.textContent = 'AR requires Android Chrome (ARCore) or iPhone Safari over HTTPS.';
-          triggered = false;
-        }
+        directArAnchor.classList.remove('hidden');
+        triggered = false;
       });
     }
 
-    watchEl.addEventListener('click', () => goToAR(smoothX, smoothY));
+    watchEl.addEventListener('click', () => goToAR(smoothX, smoothY, true));
 
     async function startHandCamera() {
       triggered = false;
@@ -476,11 +498,13 @@
 
     // Navigation (Home <-> Rear-Cam Wrist Track ONLY; NO middle 3D preview page!)
     document.getElementById('btn-open-hand').addEventListener('click', () => {
+      directArAnchor.classList.add('hidden');
       screenHome.classList.add('hidden');
       screenHand.classList.remove('hidden');
       startHandCamera();
     });
     document.getElementById('btn-hand-home').addEventListener('click', () => {
+      directArAnchor.classList.add('hidden');
       stopHandCamera();
       screenHand.classList.add('hidden');
       screenHome.classList.remove('hidden');
