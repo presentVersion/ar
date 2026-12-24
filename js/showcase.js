@@ -20,8 +20,8 @@ export class ShowcaseUniverse {
     this.callbacks = callbacks;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(46, 1, 0.05, 40);
-    this.camera.position.set(0, 1.35, 3.6);
+    this.camera = new THREE.PerspectiveCamera(50, 1, 0.05, 50);
+    this.camera.position.set(0, 1.45, 5.2);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
@@ -37,9 +37,9 @@ export class ShowcaseUniverse {
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
-    this.controls.target.set(0, 0.72, 0);
-    this.controls.minDistance = 1.4;
-    this.controls.maxDistance = 8.0;
+    this.controls.target.set(0, 0.85, 0);
+    this.controls.minDistance = 1.6;
+    this.controls.maxDistance = 10.0;
     this.controls.maxPolarAngle = Math.PI * 0.49;
 
     // Lights (switchable presets)
@@ -121,11 +121,11 @@ export class ShowcaseUniverse {
   async loadAll() {
     if (this.loaded) return;
     const entries = [
-      { key: 'stage', file: 'assets/models/event-stage.glb', pos: [0, 0, -0.1], scale: 1.0, rot: [0, 0, 0] },
-      { key: 'logo', file: 'assets/models/unveil-logo.glb', pos: [0, 1.56, -0.1], scale: 0.72, rot: [0, 0, 0] },
-      { key: 'mascot', file: 'assets/models/mascot.glb', pos: [-1.1, 0, 0.48], scale: 0.92, rot: [0, 0.42, 0] },
-      { key: 'core', file: 'assets/models/energy-core.glb', pos: [1.1, 0.08, 0.36], scale: 0.85, rot: [0, -0.35, 0] },
-      { key: 'decor', file: 'assets/models/decorative-objects.glb', pos: [0, 0.65, -0.65], scale: 0.9, rot: [0, 0, 0] },
+      { key: 'stage', file: 'assets/models/event-stage.glb', pos: [0, 0, -0.2], scale: 0.92, rot: [0, 0, 0] },
+      { key: 'logo', file: 'assets/models/unveil-logo.glb', pos: [0, 1.62, -0.18], scale: 0.68, rot: [0, 0, 0] },
+      { key: 'mascot', file: 'assets/models/mascot.glb', pos: [-0.78, 0, 0.62], scale: 0.88, rot: [0, 0.48, 0] },
+      { key: 'core', file: 'assets/models/energy-core.glb', pos: [0.78, 0.08, 0.56], scale: 0.82, rot: [0, -0.4, 0] },
+      { key: 'decor', file: 'assets/models/decorative-objects.glb', pos: [0, 0.95, 0.12], scale: 0.95, rot: [0, 0, 0] },
     ];
 
     await Promise.all(
@@ -304,9 +304,17 @@ export class ShowcaseUniverse {
   resize() {
     const w = this.canvas.clientWidth || window.innerWidth || 1;
     const h = this.canvas.clientHeight || window.innerHeight || 1;
-    this.camera.aspect = w / h;
+    const aspect = w / h;
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
+    if (!this._framedOnce) {
+      this._framedOnce = true;
+      // Pull camera back cleanly on portrait phones so all 5 models stay fully in frame
+      this.camera.position.set(0, aspect < 0.75 ? 1.55 : 1.35, aspect < 0.75 ? 5.6 : 3.9);
+      this.controls.target.set(0, 0.82, 0);
+      this.controls.update();
+    }
   }
 
   start() {
