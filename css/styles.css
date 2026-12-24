@@ -130,9 +130,10 @@ html, body {
   cursor: pointer;
 }
 
-/* Official AR button */
+/* Official AR button (must sit above #ar-canvas z-index: 2) */
 .ar-cta-btn {
   position: absolute;
+  z-index: 22;
   left: 50%;
   bottom: calc(max(16px, var(--safe-bottom)) + 64px);
   transform: translateX(-50%);
