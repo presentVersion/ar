@@ -287,7 +287,112 @@ html, body {
 .watch-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.14em; color: var(--cyan); }
 .watch-main { font-size: 1.05rem; font-weight: 800; letter-spacing: 0.06em; }
 .watch-sub { font-size: 0.58rem; opacity: 0.85; letter-spacing: 0.08em; text-transform: uppercase; }
-.wrist-watch.snap-hit { transform: translate(-50%, -50%) scale(0.82); box-shadow: 0 0 42px var(--pink); }
+.wrist-watch.snap-hit { transform: translate(-50%, -50%) scale(0.86); box-shadow: 0 0 42px var(--cyan); }
+
+/* Holographic 3D projection rising straight from the wristwatch face */
+.wrist-hologram {
+  position: fixed;
+  z-index: 24;
+  transform: translate(-50%, -100%) scale(0.2);
+  transform-origin: center bottom;
+  width: 170px;
+  height: 205px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.48s cubic-bezier(0.22, 1.35, 0.36, 1), opacity 0.35s ease;
+}
+
+.wrist-hologram.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -100%) scale(1);
+}
+
+/* Volumetric light cone rising from watch dial */
+.holo-beam {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 150px;
+  height: 185px;
+  transform: translateX(-50%);
+  clip-path: polygon(34% 100%, 66% 100%, 100% 0%, 0% 0%);
+  background: linear-gradient(
+    to top,
+    rgba(96, 207, 255, 0.52) 0%,
+    rgba(139, 92, 246, 0.24) 48%,
+    rgba(96, 207, 255, 0.03) 100%
+  );
+  pointer-events: none;
+}
+
+/* Subtle isometric grid floor under the hologram */
+.holo-grid {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 112px;
+  height: 36px;
+  transform: translateX(-50%) perspective(160px) rotateX(62deg);
+  border: 1px solid rgba(96, 207, 255, 0.75);
+  background-image:
+    linear-gradient(rgba(96, 207, 255, 0.45) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(96, 207, 255, 0.45) 1px, transparent 1px);
+  background-size: 14px 14px;
+  box-shadow: 0 0 18px rgba(96, 207, 255, 0.55);
+  pointer-events: none;
+}
+
+.holo-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 10px rgba(96, 207, 255, 0.85));
+  pointer-events: none;
+}
+
+.holo-scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.32;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 3px,
+    rgba(96, 207, 255, 0.65) 4px
+  );
+  animation: holoFlicker 2.8s linear infinite;
+}
+
+@keyframes holoFlicker {
+  0%, 92%, 100% { opacity: 0.28; }
+  94% { opacity: 0.52; }
+  96% { opacity: 0.18; }
+}
+
+.holo-tag {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(96, 207, 255, 0.85);
+  background: rgba(6, 12, 28, 0.82);
+  color: #7dd3fc;
+  font-family: var(--font-display);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  box-shadow: 0 0 14px rgba(96, 207, 255, 0.5);
+}
 
 /* sweepPage 4-color radial wave ripple overlay */
 .sweep-overlay {

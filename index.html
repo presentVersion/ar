@@ -74,16 +74,20 @@
       <button id="btn-hand-home" class="nav-pill" type="button">← Home</button>
     </header>
 
-    <button id="wrist-watch" class="wrist-watch hidden" type="button" aria-label="Launch AR">
+    <button id="wrist-watch" class="wrist-watch hidden" type="button" aria-label="Show Hologram">
       <span class="watch-label">UNVEIL</span>
       <span class="watch-main">AR</span>
       <span class="watch-sub">SNAP</span>
     </button>
 
-    <!-- Guaranteed real-gesture AR anchor revealed right after snap/sweep (no 3D preview box!) -->
-    <a id="direct-ar-anchor" class="ar-cta-btn hidden" href="#" style="bottom:50%;transform:translate(-50%,50%);">
-      <span>⌖</span> Open AR Now
-    </a>
+    <!-- Holographic 3D Mesh / Grid / Voxel Projection Rising from the Watch -->
+    <button id="wrist-hologram" class="wrist-hologram" type="button" aria-label="Tap hologram to enter real AR">
+      <span class="holo-beam"></span>
+      <span class="holo-grid"></span>
+      <canvas id="holo-canvas" class="holo-canvas" width="220" height="260"></canvas>
+      <span class="holo-scanlines"></span>
+      <span class="holo-tag">TAP TO ENTER AR</span>
+    </button>
 
     <div class="hand-hud-bottom">
       <div id="hand-status" class="hand-status-pill">Starting rear camera &amp; wrist tracker…</div>
@@ -168,25 +172,107 @@
       })
       .catch(console.error);
 
-    const directArAnchor = document.getElementById('direct-ar-anchor');
+    const holoEl = document.getElementById('wrist-hologram');
+    const holoCanvas = document.getElementById('holo-canvas');
+    const hctx = holoCanvas.getContext('2d');
     const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-    if (isIOSDevice) {
-      directArAnchor.href = 'assets/models/unveil-banner-stand.usdz';
-      directArAnchor.setAttribute('rel', 'ar');
-      directArAnchor.appendChild(Object.assign(document.createElement('img'), { style: 'display:none;' }));
-    } else {
-      // Android Chrome: launch WebXR immersive-ar RIGHT INSIDE Chrome (no Google App intent!)
-      directArAnchor.href = '#';
-      directArAnchor.addEventListener('click', (e) => {
-        e.preventDefault();
-        launchARImmediate();
+    let holoOpen = false;
+    let holoAnimId = null;
+
+    // 3D wireframe + grid + voxel-dot hologram projection of the UNVEIL banner stand
+    function drawHoloFrame(now) {
+      if (!holoOpen) return;
+      const W = holoCanvas.width, H = holoCanvas.height;
+      hctx.clearRect(0, 0, W, H);
+      const t = now * 0.0014;
+      const cx = W / 2, cy = H * 0.6;
+      const cos = Math.cos(t), sin = Math.sin(t);
+
+      const proj = (x, y, z) => {
+        const rx = x * cos - z * sin;
+        const rz = x * sin + z * cos;
+        const p = 260 / (260 + rz);
+        return [cx + rx * p, cy - y * p, rz];
+      };
+
+      // Wireframe banner stand geometry (base plinth + tall banner frame + 2 angled side wings + header)
+      const edges = [
+        // Base plinth
+        [[-52, -55, -24], [52, -55, -24]], [[52, -55, -24], [52, -55, 24]],
+        [[52, -55, 24], [-52, -55, 24]], [[-52, -55, 24], [-52, -55, -24]],
+        [[-52, -46, -24], [52, -46, -24]], [[52, -46, -24], [52, -46, 24]],
+        [[52, -46, 24], [-52, -46, 24]], [[-52, -46, 24], [-52, -46, -24]],
+        [[-52, -55, -24], [-52, -46, -24]], [[52, -55, -24], [52, -46, -24]],
+        [[52, -55, 24], [52, -46, 24]], [[-52, -55, 24], [-52, -46, 24]],
+        // Central banner frame
+        [[-34, -46, 0], [34, -46, 0]], [[34, -46, 0], [34, 52, 0]],
+        [[34, 52, 0], [-34, 52, 0]], [[-34, 52, 0], [-34, -46, 0]],
+        // Inner grid lines on banner
+        [[-34, -14, 0], [34, -14, 0]], [[-34, 18, 0], [34, 18, 0]],
+        [[-12, -46, 0], [-12, 52, 0]], [[12, -46, 0], [12, 52, 0]],
+        // Angled side wings
+        [[-36, -34, 4], [-56, -34, 20]], [[-56, -34, 20], [-56, 38, 20]], [[-56, 38, 20], [-36, 38, 4]],
+        [[36, -34, 4], [56, -34, 20]], [[56, -34, 20], [56, 38, 20]], [[56, 38, 20], [36, 38, 4]],
+        // Floating UNVEIL header marquee
+        [[-38, 62, 0], [38, 62, 0]], [[38, 62, 0], [38, 80, 0]],
+        [[38, 80, 0], [-38, 80, 0]], [[-38, 80, 0], [-38, 62, 0]],
+      ];
+
+      hctx.lineWidth = 1.6;
+      edges.forEach(([a, b], i) => {
+        const [x1, y1] = proj(...a);
+        const [x2, y2] = proj(...b);
+        hctx.strokeStyle = i >= 26 ? 'rgba(232,121,249,0.92)' : 'rgba(96,207,255,0.88)';
+        hctx.beginPath();
+        hctx.moveTo(x1, y1);
+        hctx.lineTo(x2, y2);
+        hctx.stroke();
       });
+
+      // Voxel-dot matrix shimmer across the banner surface
+      for (let vy = -38; vy <= 44; vy += 14) {
+        for (let vx = -26; vx <= 26; vx += 13) {
+          const [px, py] = proj(vx, vy + Math.sin(t * 2 + vx * 0.1) * 1.5, 2);
+          hctx.fillStyle = (vx + vy) % 26 === 0 ? 'rgba(232,121,249,0.85)' : 'rgba(125,211,252,0.85)';
+          hctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+        }
+      }
+
+      // Holographic "UNVEIL" text in center of the rotating marquee
+      const [tx, ty] = proj(0, 71, 4);
+      hctx.fillStyle = '#e0f2fe';
+      hctx.font = '800 12px Syne, sans-serif';
+      hctx.textAlign = 'center';
+      hctx.fillText('UNVEIL', tx, ty + 4);
+
+      holoAnimId = requestAnimationFrame(drawHoloFrame);
+    }
+
+    function openHoloOnWatch() {
+      holoOpen = true;
+      holoEl.style.left = `${smoothX}px`;
+      holoEl.style.top = `${Math.max(210, smoothY - 18)}px`;
+      holoEl.classList.add('open');
+      statusEl.textContent = 'Tap the hologram to enter real AR';
+      if (!holoAnimId) holoAnimId = requestAnimationFrame(drawHoloFrame);
+    }
+
+    function closeHolo() {
+      holoOpen = false;
+      holoEl.classList.remove('open');
+      if (holoAnimId) { cancelAnimationFrame(holoAnimId); holoAnimId = null; }
     }
 
     function launchARImmediate() {
       const mvEl = document.getElementById('mv');
+      closeHolo();
+      stopHandCamera();
       if (isIOSDevice && window.isSecureContext) {
-        directArAnchor.click();
+        const a = document.createElement('a');
+        a.rel = 'ar';
+        a.href = 'assets/models/unveil-banner-stand.usdz';
+        a.appendChild(document.createElement('img'));
+        a.click();
         return;
       }
       if (mvEl && typeof mvEl.activateAR === 'function') {
@@ -199,6 +285,12 @@
         statusEl.textContent = 'WebXR AR requires Android Chrome (ARCore) over HTTPS.';
       }
     }
+
+    // Real trusted tap on the wrist hologram -> synchronous WebXR AR launch!
+    holoEl.addEventListener('click', (e) => {
+      e.preventDefault();
+      launchARImmediate();
+    });
 
     // Refined soft glowing dust motes (curl drift + radial alpha fade) -> 4-color liquid sweep -> direct AR
     function playRefinedDustAndSweep(x, y, onDone) {
@@ -336,33 +428,16 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
 
-    function goToAR(x, y, fromUserTap = false) {
-      if (triggered) return;
-      triggered = true;
+    function goToAR() {
       watchEl.classList.add('snap-hit');
-      stopHandCamera();
-
-      // If triggered by a real tap on the watch, launch WebXR AR SYNCHRONOUSLY inside the trusted gesture!
-      if (fromUserTap) {
-        statusEl.textContent = 'Opening WebXR AR…';
-        launchARImmediate();
-        playRefinedDustAndSweep(x, y, () => {
-          triggered = false;
-        });
-        return;
-      }
-
-      // Chrome's C++ security layer requires a trusted tap to start WebXR AR (rAF finger-snap has no userActivation).
-      // Play the smooth glowing dust + sweep wave, then pulse the wristwatch in-place as "TAP AR" (no middle screen!).
-      statusEl.textContent = 'Snap caught — tap the watch to enter AR';
-      playRefinedDustAndSweep(x, y, () => {
-        watchEl.classList.remove('hidden', 'snap-hit');
-        watchEl.querySelector('.watch-sub').textContent = 'TAP';
-        triggered = false;
-      });
+      setTimeout(() => watchEl.classList.remove('snap-hit'), 260);
+      openHoloOnWatch();
     }
 
-    watchEl.addEventListener('click', () => goToAR(smoothX, smoothY, true));
+    watchEl.addEventListener('click', () => {
+      if (!holoOpen) openHoloOnWatch();
+      else launchARImmediate();
+    });
 
     async function startHandCamera() {
       triggered = false;
@@ -463,6 +538,10 @@
           watchEl.style.left = `${smoothX}px`;
           watchEl.style.top = `${smoothY}px`;
           watchEl.style.transform = `translate(-50%, -50%) scale(${smoothScale.toFixed(3)}) rotate(${smoothAngle.toFixed(3)}rad)`;
+          if (holoOpen) {
+            holoEl.style.left = `${smoothX}px`;
+            holoEl.style.top = `${Math.max(210, smoothY - 18)}px`;
+          }
 
           // Minimal wrist-only indicator ring (no messy all-finger tracing!)
           ctx.strokeStyle = 'rgba(96, 207, 255, 0.45)';
@@ -500,13 +579,13 @@
 
     // Navigation (Home <-> Rear-Cam Wrist Track ONLY; NO middle 3D preview page!)
     document.getElementById('btn-open-hand').addEventListener('click', () => {
-      directArAnchor.classList.add('hidden');
+      closeHolo();
       screenHome.classList.add('hidden');
       screenHand.classList.remove('hidden');
       startHandCamera();
     });
     document.getElementById('btn-hand-home').addEventListener('click', () => {
-      directArAnchor.classList.add('hidden');
+      closeHolo();
       stopHandCamera();
       screenHand.classList.add('hidden');
       screenHome.classList.remove('hidden');
