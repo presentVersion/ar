@@ -50,17 +50,18 @@ function populateSheet(event = {}) {
   }
 }
 
+function launchSceneViewer(glbRelativeUrl) {
+  const absoluteGlb = new URL(glbRelativeUrl, window.location.href).href;
+  const fallback = encodeURIComponent(window.location.href);
+  const title = encodeURIComponent('UNVEIL Exhibition Scene');
+  const intentUrl =
+    `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(absoluteGlb)}` +
+    `&mode=ar_only&title=${title}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;` +
+    `action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
+  window.location.href = intentUrl;
+}
+
 async function bootstrap() {
-  let config;
-  try {
-    config = await loadConfig();
-  } catch (err) {
-    console.error(err);
-    return;
-  }
-
-  populateSheet(config.event);
-
   const canvas = document.getElementById('ar-canvas');
   const bgWrap = document.getElementById('bg-wrap');
   const statusPill = document.getElementById('ar-status-pill');
@@ -78,7 +79,7 @@ async function bootstrap() {
 
   const soundFX = new SoundFX();
 
-  function showStatus(msg, ms = 3200) {
+  function showStatus(msg, ms = 3600) {
     if (!statusPill) return;
     statusPill.textContent = msg;
     statusPill.classList.remove('hidden');
@@ -89,13 +90,14 @@ async function bootstrap() {
   const closeSheet = () => { sheet?.classList.add('hidden'); backdrop?.classList.add('hidden'); };
   const toggleSheet = () => (sheet?.classList.contains('hidden') ? openSheet() : closeSheet());
 
+  // 1. Attach UI & AR listeners IMMEDIATELY (never wait for 3.3 MB GLB download!)
   document.getElementById('btn-details')?.addEventListener('click', openSheet);
   document.getElementById('ar-details')?.addEventListener('click', toggleSheet);
   document.getElementById('sheet-close')?.addEventListener('click', closeSheet);
   backdrop?.addEventListener('click', closeSheet);
 
   const engine = new ThreeAREngine(canvas, soundFX, {
-    onLoaded: () => showStatus('Tap the 3D model to interact!', 2800),
+    onLoaded: () => showStatus('3D scene ready! Tap to interact or Enter Real AR.', 2800),
     onStatus: (msg) => showStatus(msg, 2400),
     onARState: (state) => {
       if (state === 'scanning') {
@@ -104,7 +106,7 @@ async function bootstrap() {
         bottomBar?.classList.add('hidden');
         arOverlay?.classList.remove('hidden');
         handToggle?.classList.add('hidden');
-        showStatus('Move phone to scan floor, then tap reticle to place', 0);
+        showStatus('Move phone slowly to scan floor, then tap reticle to place', 0);
       } else if (state === 'placed') {
         showStatus('Anchored! Walk around or tap model to trigger Reveal!', 3200);
       } else if (state === 'ended') {
@@ -118,25 +120,6 @@ async function bootstrap() {
     },
   });
 
-  engine.start();
-  await engine.loadModel('assets/models/unveil-master.glb');
-
-  // Check real platform AR support
-  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-  const xrSupported = await engine.checkARSupport();
-
-  if (isIOS) {
-    arBtn?.classList.add('hidden');
-    iosArLink?.classList.remove('hidden');
-  } else if (!xrSupported) {
-    if (arBtn) {
-      arBtn.disabled = true;
-      arBtn.textContent = 'AR not supported on this device';
-    }
-    showStatus('Interactive 3D mode (WebXR AR requires Android Chrome + HTTPS + ARCore)', 0);
-  }
-
-  // Real MediaPipe Hand Tracking (rear camera over 3D viewport, paused during WebXR AR)
   const handTracker = new HandTrackingController({
     onPalmTrigger: () => {
       soundFX.playPalmPress();
@@ -160,15 +143,41 @@ async function bootstrap() {
   });
   document.getElementById('palm-button')?.addEventListener('click', () => engine.triggerReveal());
 
-  // Enter Real WebXR AR
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  const isAndroid = /Android/i.test(navigator.userAgent);
+
+  // AR Button: tries WebXR first, falls back to Google Scene Viewer on Android
   arBtn?.addEventListener('click', async () => {
     handTracker.stop();
     handPanel?.classList.add('hidden');
-    const res = await engine.startAR();
-    if (!res.ok) showStatus(res.reason, 4200);
+
+    if (!window.isSecureContext) {
+      showStatus('AR camera requires HTTPS — open the Vercel/Netlify HTTPS link.', 4500);
+      return;
+    }
+
+    const xrOk = await engine.checkARSupport();
+    if (xrOk) {
+      const res = await engine.startAR();
+      if (res.ok) return;
+      if (isAndroid) {
+        showStatus('Opening Google Scene Viewer AR…', 2500);
+        launchSceneViewer('assets/models/unveil-master.glb');
+        return;
+      }
+      showStatus(res.reason, 4200);
+      return;
+    }
+
+    if (isAndroid) {
+      showStatus('Opening Google Scene Viewer AR…', 2500);
+      launchSceneViewer('assets/models/unveil-master.glb');
+    } else {
+      showStatus('AR not supported on this device (use Android Chrome or iPhone Safari).', 4000);
+    }
   });
 
-  // Live AR dom-overlay controls (work INSIDE the active WebXR AR session!)
+  // Live AR dom-overlay controls
   document.getElementById('ar-back')?.addEventListener('click', () => engine.stopAR());
   document.getElementById('ar-reset')?.addEventListener('click', () => engine.resetPlacement());
   document.getElementById('ar-reveal')?.addEventListener('click', () => engine.triggerReveal());
@@ -191,6 +200,35 @@ async function bootstrap() {
     soundFX.setMuted(next);
     muteBtn.textContent = next ? '🔇' : '🔊';
   });
+
+  // Set iOS Quick Look / desktop status immediately
+  if (isIOS) {
+    arBtn?.classList.add('hidden');
+    iosArLink?.classList.remove('hidden');
+  } else if (!isAndroid) {
+    engine.checkARSupport().then((ok) => {
+      if (!ok && arBtn) {
+        arBtn.disabled = true;
+        arBtn.textContent = 'AR not supported on this device';
+      }
+    });
+  }
+
+  // Start render loop & load config + GLB asynchronously
+  engine.start();
+  showStatus('Loading 3D scene…', 0);
+  try {
+    const config = await loadConfig();
+    populateSheet(config.event);
+  } catch (err) {
+    console.error(err);
+  }
+  try {
+    await engine.loadModel('assets/models/unveil-master.glb');
+  } catch (err) {
+    console.error(err);
+    showStatus('Failed to load 3D model.', 5000);
+  }
 }
 
 bootstrap();
