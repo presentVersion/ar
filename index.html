@@ -342,20 +342,22 @@
       watchEl.classList.add('snap-hit');
       stopHandCamera();
 
-      // If triggered by a real tap on the watch, launch native AR SYNCHRONOUSLY so Chrome allows it!
+      // If triggered by a real tap on the watch, launch WebXR AR SYNCHRONOUSLY inside the trusted gesture!
       if (fromUserTap) {
-        statusEl.textContent = 'Opening AR…';
+        statusEl.textContent = 'Opening WebXR AR…';
         launchARImmediate();
-        directArAnchor.classList.remove('hidden');
-        setTimeout(() => { triggered = false; }, 1200);
+        playRefinedDustAndSweep(x, y, () => {
+          triggered = false;
+        });
         return;
       }
 
-      // If triggered by a finger snap (inside rAF, where Chrome blocks async intent://),
-      // play the smooth glowing dust + sweep wave and reveal the real-gesture Open AR button (no black lock, no 3D preview!)
-      statusEl.textContent = 'Tap Open AR Now to launch camera';
+      // Chrome's C++ security layer requires a trusted tap to start WebXR AR (rAF finger-snap has no userActivation).
+      // Play the smooth glowing dust + sweep wave, then pulse the wristwatch in-place as "TAP AR" (no middle screen!).
+      statusEl.textContent = 'Snap caught — tap the watch to enter AR';
       playRefinedDustAndSweep(x, y, () => {
-        directArAnchor.classList.remove('hidden');
+        watchEl.classList.remove('hidden', 'snap-hit');
+        watchEl.querySelector('.watch-sub').textContent = 'TAP';
         triggered = false;
       });
     }
