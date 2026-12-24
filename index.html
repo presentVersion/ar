@@ -9,53 +9,136 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 </head>
 <body>
   <div class="page-bg" aria-hidden="true"></div>
 
-  <header class="top-bar">
-    <div class="brand-pill">
-      <span class="brand-dot"></span>
-      <span>CODERS' CLUB, GPREC</span>
+  <!-- ================================================= -->
+  <!-- STEP 1: LANDING + INSTRUCTIONS (strictly 1 CTA)   -->
+  <!-- ================================================= -->
+  <section id="screen-home">
+    <header class="top-bar">
+      <div class="brand-pill">
+        <span class="brand-dot"></span>
+        <span>CODERS' CLUB, GPREC</span>
+      </div>
+      <button id="btn-details-home" class="nav-pill" type="button">Event details</button>
+    </header>
+
+    <main class="landing-shell">
+      <img
+        src="assets/images/transparent/frames/unveil-wordmark-chrome.png"
+        alt="UNVEIL"
+        class="hero-wordmark"
+      />
+      <p class="hero-tagline">Everyone starts as a draft.</p>
+
+      <section class="steps-card" aria-label="How it works">
+        <h2 class="steps-title">How to Experience UNVEIL</h2>
+        <div class="step-row">
+          <span class="step-num">1</span>
+          <div class="step-text">
+            <strong>Open the Rear Camera</strong>
+            <span>Allow camera access to start live wrist tracking. No 3D model loads yet.</span>
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-num">2</span>
+          <div class="step-text">
+            <strong>Show Your Wrist</strong>
+            <span>A holographic wristwatch dial will lock onto your wrist, scaled naturally to your arm.</span>
+          </div>
+        </div>
+        <div class="step-row">
+          <span class="step-num">3</span>
+          <div class="step-text">
+            <strong>Snap Your Fingers</strong>
+            <span>Snap (or tap the watch) to trigger the liquid wave ripple and unveil the 3D banner stand in real AR.</span>
+          </div>
+        </div>
+      </section>
+
+      <button id="btn-open-hand" class="primary-cta" type="button">Open Hand Camera →</button>
+    </main>
+  </section>
+
+  <!-- ================================================= -->
+  <!-- STEP 2: REAR-CAMERA WRIST TRACKING (NO 3D MODEL)  -->
+  <!-- ================================================= -->
+  <section id="screen-hand" class="hidden">
+    <video id="hand-video" class="hand-page-video" playsinline muted autoplay></video>
+    <canvas id="hand-canvas" class="hand-page-canvas"></canvas>
+
+    <header class="top-bar">
+      <button id="btn-hand-home" class="nav-pill" type="button">← Home</button>
+    </header>
+
+    <button id="wrist-watch" class="wrist-watch hidden" type="button" aria-label="Launch AR">
+      <span class="watch-label">UNVEIL</span>
+      <span class="watch-main">AR</span>
+      <span class="watch-sub">SNAP</span>
+    </button>
+
+    <div class="hand-hud-bottom">
+      <div id="hand-status" class="hand-status-pill">Starting rear camera &amp; wrist tracker…</div>
     </div>
-    <button id="btn-details" class="nav-pill" type="button">Event details</button>
-  </header>
+  </section>
 
-  <main class="landing-shell">
-    <img
-      src="assets/images/transparent/frames/unveil-wordmark-chrome.png"
-      alt="UNVEIL"
-      class="hero-wordmark"
-    />
-    <p class="hero-tagline">Everyone starts as a draft.</p>
+  <!-- ================================================= -->
+  <!-- STEP 3: <model-viewer> BANNER STAND + REAL AR     -->
+  <!-- ================================================= -->
+  <section id="screen-ar" class="hidden">
+    <header class="top-bar">
+      <button id="btn-ar-back-hand" class="nav-pill" type="button">← Hand</button>
+      <button id="btn-ar-home" class="nav-pill" type="button">Home</button>
+    </header>
 
-    <section class="steps-card" aria-label="How it works">
-      <h2 class="steps-title">How to Experience UNVEIL</h2>
-      <div class="step-row">
-        <span class="step-num">1</span>
-        <div class="step-text">
-          <strong>Open the Rear Camera</strong>
-          <span>Allow camera access to start live hand tracking. No 3D model loads yet.</span>
-        </div>
-      </div>
-      <div class="step-row">
-        <span class="step-num">2</span>
-        <div class="step-text">
-          <strong>Show Your Wrist</strong>
-          <span>A holographic wristwatch dial will lock onto your wrist, scaled naturally to your arm.</span>
-        </div>
-      </div>
-      <div class="step-row">
-        <span class="step-num">3</span>
-        <div class="step-text">
-          <strong>Snap Your Fingers</strong>
-          <span>Snap to trigger the liquid wave ripple and launch directly into real AR.</span>
-        </div>
-      </div>
-    </section>
+    <div id="ar-status-pill" class="ar-status-pill hidden" role="status"></div>
 
-    <a href="hand.html" class="primary-cta">Open Hand Camera →</a>
-  </main>
+    <model-viewer
+      id="mv"
+      class="mv-full"
+      src="assets/models/unveil-banner-stand.glb"
+      ios-src="assets/models/unveil-banner-stand.usdz"
+      animation-name="BannerMajestic"
+      autoplay
+      ar
+      ar-modes="webxr scene-viewer quick-look"
+      ar-placement="floor"
+      ar-scale="auto"
+      camera-controls
+      camera-orbit="0deg 80deg 4.6m"
+      min-camera-orbit="auto 25deg 2.0m"
+      max-camera-orbit="auto 110deg 8m"
+      field-of-view="38deg"
+      shadow-intensity="1.15"
+      shadow-softness="0.85"
+      exposure="1.15"
+      tone-mapping="aces"
+      environment-image="neutral"
+      interaction-prompt="none"
+      touch-action="pan-y"
+      alt="UNVEIL animated architectural 3D exhibition banner stand"
+    >
+      <button id="mv-ar-btn" slot="ar-button" class="ar-cta-btn" type="button">
+        <span>⌖</span> View in AR
+      </button>
+
+      <div id="ar-dom-overlay" class="ar-overlay-bar hidden" role="toolbar" aria-label="AR Controls">
+        <button id="ar-reset" class="ar-ctrl-btn" type="button">Reset</button>
+        <button id="ar-bigger" class="ar-ctrl-btn" type="button">Bigger</button>
+        <button id="ar-smaller" class="ar-ctrl-btn" type="button">Smaller</button>
+        <button id="ar-details" class="ar-ctrl-btn ar-ctrl-accent" type="button">Details</button>
+      </div>
+
+      <div class="mv-ar-prompt">Move phone slowly to scan floor, then tap to place.</div>
+    </model-viewer>
+
+    <footer id="ar-bottom-bar" class="ar-bottom-bar">
+      <button id="btn-details-ar" class="nav-pill" type="button">Event details</button>
+    </footer>
+  </section>
 
   <!-- On-Demand Event Details Bottom Sheet -->
   <div id="details-backdrop" class="details-backdrop hidden" aria-hidden="true"></div>
@@ -73,14 +156,24 @@
   </aside>
 
   <script type="module">
+    const screenHome = document.getElementById('screen-home');
+    const screenHand = document.getElementById('screen-hand');
+    const screenAr = document.getElementById('screen-ar');
+
+    // Bottom sheet
     const sheet = document.getElementById('details-sheet');
     const backdrop = document.getElementById('details-backdrop');
-    const open = () => { sheet.classList.remove('hidden'); backdrop.classList.remove('hidden'); };
-    const close = () => { sheet.classList.add('hidden'); backdrop.classList.add('hidden'); };
-    document.getElementById('btn-details').addEventListener('click', open);
-    document.getElementById('sheet-close').addEventListener('click', close);
-    backdrop.addEventListener('click', close);
+    const openSheet = () => { sheet.classList.remove('hidden'); backdrop.classList.remove('hidden'); };
+    const closeSheet = () => { sheet.classList.add('hidden'); backdrop.classList.add('hidden'); };
+    const toggleSheet = () => (sheet.classList.contains('hidden') ? openSheet() : closeSheet());
 
+    document.getElementById('btn-details-home').addEventListener('click', openSheet);
+    document.getElementById('btn-details-ar').addEventListener('click', openSheet);
+    document.getElementById('ar-details').addEventListener('click', toggleSheet);
+    document.getElementById('sheet-close').addEventListener('click', closeSheet);
+    backdrop.addEventListener('click', closeSheet);
+
+    // Populate event details
     fetch('config/event.json')
       .then((r) => r.json())
       .then(({ event }) => {
@@ -110,6 +203,303 @@
         }
       })
       .catch(console.error);
+
+    // In-page sweep transition (zero page reload — NEVER resets to homepage!)
+    function playSweepTransition(x, y, onSwap) {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) { onSwap(); return; }
+
+      const cx = Number.isFinite(x) ? x : window.innerWidth / 2;
+      const cy = Number.isFinite(y) ? y : window.innerHeight / 2;
+      const size = Math.hypot(Math.max(cx, window.innerWidth - cx), Math.max(cy, window.innerHeight - cy)) * 2.3;
+
+      const overlay = document.createElement('div');
+      overlay.className = 'sweep-overlay';
+      overlay.style.setProperty('--sx', `${cx}px`);
+      overlay.style.setProperty('--sy', `${cy}px`);
+      overlay.style.setProperty('--sr', `${size}px`);
+      overlay.style.setProperty('--c0', '#4c1d95');
+      overlay.style.setProperty('--c1', '#8b5cf6');
+      overlay.style.setProperty('--c2', '#60cfff');
+      overlay.style.setProperty('--c3', '#f5d0fe');
+      overlay.style.setProperty('--sdur', '850ms');
+      overlay.innerHTML = '<div class="sweep-ring"></div><div class="sweep-core"></div>';
+      document.body.appendChild(overlay);
+
+      requestAnimationFrame(() => overlay.classList.add('active'));
+      setTimeout(() => onSwap(), 520);
+      setTimeout(() => overlay.remove(), 960);
+    }
+
+    // ---- MediaPipe Rear-Camera Wrist Tracking ----
+    const video = document.getElementById('hand-video');
+    const canvas = document.getElementById('hand-canvas');
+    const ctx = canvas.getContext('2d');
+    const statusEl = document.getElementById('hand-status');
+    const watchEl = document.getElementById('wrist-watch');
+
+    let mediaStream = null;
+    let handLandmarker = null;
+    let trackingActive = false;
+    let isFront = false;
+    let lastVideoTime = -1;
+    let triggered = false;
+    let smoothX = window.innerWidth / 2;
+    let smoothY = window.innerHeight / 2;
+    let smoothScale = 1;
+    let smoothAngle = 0;
+    let wasPinched = false;
+    let pinchTime = 0;
+    let lastSnapDist = 1;
+
+    function stopHandCamera() {
+      trackingActive = false;
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+      }
+      watchEl.classList.add('hidden');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function goToAR(x, y) {
+      if (triggered) return;
+      triggered = true;
+      watchEl.classList.add('snap-hit');
+      statusEl.textContent = 'Unveiling banner stand…';
+      stopHandCamera();
+      playSweepTransition(x, y, () => {
+        screenHome.classList.add('hidden');
+        screenHand.classList.add('hidden');
+        screenAr.classList.remove('hidden');
+        updateARState();
+        triggered = false;
+      });
+    }
+
+    watchEl.addEventListener('click', () => goToAR(smoothX, smoothY));
+
+    async function startHandCamera() {
+      triggered = false;
+      trackingActive = true;
+      statusEl.textContent = 'Starting rear camera & wrist tracker…';
+
+      if (!navigator.mediaDevices?.getUserMedia) {
+        statusEl.textContent = 'Camera unavailable (HTTPS required).';
+        return;
+      }
+
+      try {
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { exact: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false,
+          });
+          isFront = false;
+          video.style.transform = 'none';
+        } catch {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false,
+          });
+          isFront = true;
+          video.style.transform = 'scaleX(-1)';
+        }
+        video.srcObject = mediaStream;
+        await video.play();
+
+        if (!handLandmarker) {
+          const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs');
+          const fileset = await vision.FilesetResolver.forVisionTasks(
+            'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm'
+          );
+          handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+            baseOptions: {
+              modelAssetPath:
+                'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+              delegate: 'GPU',
+            },
+            runningMode: 'VIDEO',
+            numHands: 1,
+            minHandDetectionConfidence: 0.6,
+            minHandPresenceConfidence: 0.6,
+            minTrackingConfidence: 0.6,
+          });
+        }
+
+        statusEl.textContent = 'Show your wrist to the rear camera';
+        handLoop();
+      } catch (err) {
+        console.warn(err);
+        statusEl.textContent = 'Camera permission denied or unavailable.';
+      }
+    }
+
+    function handLoop() {
+      if (!trackingActive || triggered) return;
+      if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (video.readyState >= 2 && handLandmarker && video.currentTime !== lastVideoTime) {
+        lastVideoTime = video.currentTime;
+        const res = handLandmarker.detectForVideo(video, performance.now());
+        const hand = res?.landmarks?.[0];
+
+        if (hand) {
+          const mapX = (nx) => (isFront ? 1 - nx : nx);
+          const wrist = hand[0];
+          const indexMcp = hand[5];
+          const middleMcp = hand[9];
+          const pinkyMcp = hand[17];
+          const thumbTip = hand[4];
+          const middleTip = hand[12];
+
+          const wx = mapX(wrist.x) * canvas.width;
+          const wy = wrist.y * canvas.height;
+          const knuckleSpan = Math.hypot(
+            (mapX(pinkyMcp.x) - mapX(indexMcp.x)) * canvas.width,
+            (pinkyMcp.y - indexMcp.y) * canvas.height
+          );
+          const foreAngle = Math.atan2(
+            (middleMcp.y - wrist.y) * canvas.height,
+            (mapX(middleMcp.x) - mapX(wrist.x)) * canvas.width
+          );
+
+          smoothX += (wx - smoothX) * 0.38;
+          smoothY += (wy - smoothY) * 0.38;
+          const targetScale = Math.max(0.6, Math.min(1.55, knuckleSpan / 108));
+          smoothScale += (targetScale - smoothScale) * 0.25;
+          smoothAngle += (foreAngle - smoothAngle) * 0.22;
+
+          watchEl.classList.remove('hidden');
+          watchEl.style.left = `${smoothX}px`;
+          watchEl.style.top = `${smoothY}px`;
+          watchEl.style.transform = `translate(-50%, -50%) scale(${smoothScale.toFixed(3)}) rotate(${smoothAngle.toFixed(3)}rad)`;
+
+          const cols = ['#60cfff', '#e879f9', '#8b5cf6', '#f8fafc'];
+          const nowFrame = Math.floor(performance.now() / 80);
+          hand.forEach((lm, idx) => {
+            const px = mapX(lm.x) * canvas.width;
+            const py = lm.y * canvas.height;
+            const s = idx === 0 || idx === 4 || idx === 12 ? 7 : 5;
+            ctx.fillStyle = cols[(idx + nowFrame) % cols.length];
+            ctx.fillRect(px - s / 2, py - s / 2, s, s);
+          });
+
+          const handSize = Math.hypot(middleMcp.x - wrist.x, middleMcp.y - wrist.y) || 0.15;
+          const snapDist = Math.hypot(thumbTip.x - middleTip.x, thumbTip.y - middleTip.y) / handSize;
+          const now = performance.now();
+
+          if (snapDist < 0.36) {
+            wasPinched = true;
+            pinchTime = now;
+            statusEl.textContent = 'Release fast to snap!';
+          } else if (wasPinched && now - pinchTime < 450 && snapDist - lastSnapDist > 0.22) {
+            wasPinched = false;
+            goToAR(smoothX, smoothY);
+            return;
+          } else if (now - pinchTime > 550) {
+            wasPinched = false;
+            statusEl.textContent = 'Watch locked! Snap fingers or tap watch for AR';
+          }
+          lastSnapDist = snapDist;
+        } else {
+          watchEl.classList.add('hidden');
+          wasPinched = false;
+          statusEl.textContent = 'Show your wrist to the rear camera';
+        }
+      }
+
+      requestAnimationFrame(handLoop);
+    }
+
+    // Navigation (zero reloads)
+    document.getElementById('btn-open-hand').addEventListener('click', () => {
+      screenHome.classList.add('hidden');
+      screenAr.classList.add('hidden');
+      screenHand.classList.remove('hidden');
+      startHandCamera();
+    });
+    document.getElementById('btn-hand-home').addEventListener('click', () => {
+      stopHandCamera();
+      screenHand.classList.add('hidden');
+      screenHome.classList.remove('hidden');
+    });
+    document.getElementById('btn-ar-back-hand').addEventListener('click', () => {
+      screenAr.classList.add('hidden');
+      screenHand.classList.remove('hidden');
+      startHandCamera();
+    });
+    document.getElementById('btn-ar-home').addEventListener('click', () => {
+      screenAr.classList.add('hidden');
+      screenHome.classList.remove('hidden');
+    });
+
+    // ---- <model-viewer> AR Controls ----
+    const mv = document.getElementById('mv');
+    const mvArBtn = document.getElementById('mv-ar-btn');
+    const arStatusPill = document.getElementById('ar-status-pill');
+    const arOverlay = document.getElementById('ar-dom-overlay');
+    const arBottomBar = document.getElementById('ar-bottom-bar');
+
+    let scale = 1.0;
+    const applyScale = (n) => {
+      scale = Math.max(0.35, Math.min(2.5, n));
+      mv.scale = `${scale} ${scale} ${scale}`;
+    };
+    document.getElementById('ar-bigger').addEventListener('click', () => applyScale(scale + 0.2));
+    document.getElementById('ar-smaller').addEventListener('click', () => applyScale(scale - 0.2));
+    document.getElementById('ar-reset').addEventListener('click', () => {
+      scale = 1.0;
+      mv.scale = '1 1 1';
+      mv.cameraOrbit = '0deg 80deg 4.6m';
+      if (mv.canActivateAR && typeof mv.activateAR === 'function') mv.activateAR();
+    });
+
+    function updateARState() {
+      const isSecure = window.isSecureContext;
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      const isAndroid = /Android/i.test(navigator.userAgent);
+
+      if (mv.canActivateAR) {
+        arStatusPill.classList.add('hidden');
+        mvArBtn.disabled = false;
+        mvArBtn.innerHTML = '<span>⌖</span> View in AR';
+        return;
+      }
+      if (!isSecure) {
+        arStatusPill.textContent = 'AR camera requires HTTPS (open the Vercel/Netlify link).';
+        arStatusPill.classList.remove('hidden');
+      } else if (isIOS || isAndroid) {
+        arStatusPill.classList.add('hidden');
+        mvArBtn.disabled = false;
+        mvArBtn.innerHTML = isIOS ? '<span>⌖</span> Open Quick Look AR' : '<span>⌖</span> View in AR';
+      } else {
+        arStatusPill.textContent = 'AR not supported on this device — showing 3D banner stand.';
+        arStatusPill.classList.remove('hidden');
+        mvArBtn.disabled = true;
+        mvArBtn.textContent = 'AR not supported on this device';
+      }
+    }
+
+    customElements.whenDefined('model-viewer').then(() => {
+      mv.addEventListener('load', () => { updateARState(); setTimeout(updateARState, 250); });
+      setTimeout(updateARState, 300);
+      updateARState();
+    });
+
+    mvArBtn.addEventListener('click', () => {
+      if (typeof mv.activateAR === 'function') mv.activateAR();
+    });
+
+    mv.addEventListener('ar-status', (ev) => {
+      const inAR = ev.detail?.status === 'session-started' || ev.detail?.status === 'object-placed';
+      arOverlay.classList.toggle('hidden', !inAR);
+      arBottomBar.classList.toggle('hidden', inAR);
+    });
   </script>
 </body>
 </html>
