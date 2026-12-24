@@ -2,12 +2,12 @@
   "event": {
     "name": "UNVEIL",
     "organizer": "Coders' Club, GPREC",
-    "tagline": "Unleash your imagination. Unfold your potential. Unmask your creativity. Unveil your portfolio.",
-    "description": "A Frontend UI-focused web development workshop with a portfolio creation competition",
+    "tagline": "Everyone starts as a draft.",
+    "description": "Portfolio creation, UI/UX & web-development experience",
     "highlights": [
-      "🎨 Hands-on Frontend UI/UX & web development session",
-      "🤖 Smart tips on using AI tools for coding & design",
-      "🏆 Portfolio creation competition to showcase your work"
+      "Hands-on Frontend UI/UX & web development session",
+      "Smart tips on using AI tools for coding & design",
+      "Portfolio creation competition to showcase your work"
     ],
     "date": "30-02-2027",
     "time": "25:00",
@@ -22,77 +22,68 @@
   },
   "poster": {
     "front": "assets/images/poster-front.webp",
-    "back": "assets/images/poster-back.webp",
-    "aspect": "auto"
+    "back": "assets/images/poster-back.webp"
   },
   "arHero": {
-    "name": "Full Stage",
-    "glb": "assets/models/unveil-stage.glb",
-    "usdz": "assets/models/unveil-stage.usdz"
+    "name": "UNVEIL Event Stage",
+    "glb": "assets/models/event-stage.glb",
+    "usdz": "assets/models/event-stage.usdz"
   },
   "models": [
     {
-      "name": "Polaroid Frame",
-      "file": "assets/models/polaroid-frame.glb",
-      "usdz": "assets/models/polaroid-frame.usdz",
+      "name": "UNVEIL Logo",
+      "file": "assets/models/unveil-logo.glb",
+      "usdz": "assets/models/unveil-logo.usdz",
       "scale": 0.9,
-      "position": [-0.58, 0.72, 0.14],
-      "rotation": [0, 0.28, 0.06],
-      "animation": "ScrapbookFloat",
-      "delay": 0
+      "position": [0, 1.58, -0.15],
+      "rotation": [0, 0, 0],
+      "animation": "LogoFloat"
     },
     {
-      "name": "Y2K Chrome Star",
-      "file": "assets/models/y2k-chrome-star.glb",
-      "usdz": "assets/models/y2k-chrome-star.usdz",
+      "name": "Chrome Mascot",
+      "file": "assets/models/mascot.glb",
+      "usdz": "assets/models/mascot.usdz",
+      "scale": 0.92,
+      "position": [-1.05, 0, 0.42],
+      "rotation": [0, 0.42, 0],
+      "animation": "Idle"
+    },
+    {
+      "name": "Energy Core",
+      "file": "assets/models/energy-core.glb",
+      "usdz": "assets/models/energy-core.usdz",
       "scale": 0.85,
-      "position": [0.56, 1.04, 0.12],
-      "rotation": [0, -0.2, 0],
-      "animation": "StarSpin",
-      "delay": 180
+      "position": [1.05, 0.08, 0.35],
+      "rotation": [0, -0.35, 0],
+      "animation": "CorePulse"
     },
     {
-      "name": "Scrapbook Laptop",
-      "file": "assets/models/scrapbook-laptop.glb",
-      "usdz": "assets/models/scrapbook-laptop.usdz",
-      "scale": 0.95,
-      "position": [-0.52, 0.28, 0.24],
-      "rotation": [0.1, 0.35, 0],
-      "animation": "LaptopBob",
-      "delay": 340
-    },
-    {
-      "name": "Pixel Trophy",
-      "file": "assets/models/pixel-trophy.glb",
-      "usdz": "assets/models/pixel-trophy.usdz",
-      "scale": 0.95,
-      "position": [0.55, 0.28, 0.20],
-      "rotation": [0, -0.32, 0],
-      "animation": "TrophyBounce",
-      "delay": 500
+      "name": "Decorative Objects",
+      "file": "assets/models/decorative-objects.glb",
+      "usdz": "assets/models/decorative-objects.usdz",
+      "scale": 0.9,
+      "position": [0, 0.65, -0.55],
+      "rotation": [0, 0, 0],
+      "animation": "DecorFloat"
     }
   ],
   "palette": {
-    "bg": "#0b0914",
-    "accent": "#ff3ea5",
-    "accentAlt": "#b8ff3b",
-    "cyan": "#38e8ff",
-    "text": "#fff9f0",
-    "veil": "#1a102b"
-  },
-  "fonts": {
-    "display": "'Syne', 'Space Grotesk', system-ui, sans-serif",
-    "body": "'Space Grotesk', system-ui, -apple-system, sans-serif"
+    "bg": "#06040e",
+    "accent": "#e879f9",
+    "accentAlt": "#60cfff",
+    "violet": "#8b5cf6",
+    "text": "#f8fafc",
+    "veil": "#140b29"
   },
   "timeline": {
-    "cameraFadeMs": 650,
-    "scanMs": 2400,
-    "countdownStepMs": 850,
-    "veilMs": 1400,
-    "posterMs": 950,
+    "cameraFadeMs": 600,
+    "scanMs": 2000,
+    "countdownStepMs": 800,
+    "veilMs": 1300,
+    "posterMs": 900,
     "modelsMs": 1100,
-    "textMs": 1300,
-    "finaleMs": 1600,
+    "textMs": 1200,
+    "finaleMs": 1400,
     "easings": {
       "scan": "easeOutCubic",
       "countdown": "easeOutBack",

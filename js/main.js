@@ -11,48 +11,14 @@ import { DecorSystem } from './decor.js';
 import { FloatingUIPanels } from './ui-panels.js';
 import { TextController } from './text.js';
 import { RevealTimeline } from './timeline.js';
+import { ShowcaseUniverse } from './showcase.js';
+import { HandTrackingController } from './hand-tracking.js';
+import { SoundFX } from './sound.js';
 
 async function loadJSON(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to load ${url} (${res.status})`);
   return res.json();
-}
-
-function applyTheme(config) {
-  const root = document.documentElement.style;
-  const p = config.palette || {};
-  if (p.bg) root.setProperty('--bg', p.bg);
-  if (p.accent) root.setProperty('--accent', p.accent);
-  if (p.accentAlt) root.setProperty('--accent-alt', p.accentAlt);
-  if (p.cyan) root.setProperty('--cyan', p.cyan);
-  if (p.text) root.setProperty('--text', p.text);
-  if (p.veil) root.setProperty('--veil', p.veil);
-
-  const hudOrg = document.getElementById('hud-organizer');
-  if (hudOrg && config.event?.organizer) hudOrg.textContent = config.event.organizer.toUpperCase();
-
-  const idleTitle = document.getElementById('idle-title');
-  if (idleTitle && config.event?.name) idleTitle.textContent = config.event.name;
-
-  const idleSub = document.getElementById('idle-sub');
-  if (idleSub && config.event?.description) {
-    idleSub.textContent = `${config.event.organizer || ''} • ${config.event.description}`;
-  }
-}
-
-function showWebGLFallback(config) {
-  const wrap = document.getElementById('webgl-fallback');
-  const img = document.getElementById('fallback-poster-img');
-  const meta = document.getElementById('fallback-event-meta');
-  if (img && config.poster?.front) img.src = config.poster.front;
-  if (meta && config.event) {
-    meta.innerHTML = `
-      <strong>${config.event.name}</strong> — ${config.event.organizer || ''}<br/>
-      ${config.event.description || ''}<br/>
-      📅 ${config.event.date || ''} &nbsp;|&nbsp; ⏰ ${config.event.time || ''} &nbsp;|&nbsp; 📍 ${config.event.venue || ''}
-    `;
-  }
-  wrap?.classList.remove('hidden');
 }
 
 function isWebGLAvailable() {
@@ -78,30 +44,32 @@ async function bootstrap() {
     return;
   }
 
-  applyTheme(eventConfig);
-
   if (!isWebGLAvailable()) {
-    showWebGLFallback(eventConfig);
+    document.getElementById('webgl-fallback')?.classList.remove('hidden');
     return;
   }
 
-  // View containers
+  // Views
   const introView = document.getElementById('intro-view');
+  const showcaseView = document.getElementById('showcase-view');
   const arView = document.getElementById('ar-view');
+
   const introCanvas = document.getElementById('intro-canvas');
+  const showcaseCanvas = document.getElementById('showcase-canvas');
   const idleScreen = document.getElementById('idle-screen');
   const startBtn = document.getElementById('start-btn');
   const muteBtn = document.getElementById('mute-btn');
   const introActions = document.getElementById('intro-actions');
   const skipHint = document.getElementById('skip-hint');
   const statusToast = document.getElementById('status-toast');
+  const scToast = document.getElementById('sc-toast');
   const shockwaveEl = document.getElementById('impact-shockwave');
   const floatingUiEl = document.getElementById('floating-ui-layer');
   const preloadWrap = document.getElementById('preload-bar-wrap');
   const preloadFill = document.getElementById('preload-fill');
   const preloadLabel = document.getElementById('preload-label');
 
-  // Real <model-viewer> elements
+  // <model-viewer> real AR elements
   const mv = document.getElementById('mv');
   const mvArBtn = document.getElementById('mv-ar-btn');
   const arModeBadge = document.getElementById('ar-mode-badge');
@@ -109,21 +77,35 @@ async function bootstrap() {
   const arUnsupportedBanner = document.getElementById('ar-unsupported-banner');
   const viewerFooter = document.getElementById('viewer-footer');
 
-  function showToast(msg, ms = 3800) {
-    if (!statusToast) return;
-    statusToast.textContent = msg;
-    statusToast.classList.remove('hidden');
-    setTimeout(() => statusToast.classList.add('hidden'), ms);
-  }
+  // Hand tracking
+  const handPanel = document.getElementById('hand-panel');
 
+  const soundFX = new SoundFX();
   const perfMgr = new PerfManager();
   const budgetMgr = new BudgetManager(perfMgr);
   const audioClock = new AudioClock(timelineConfig.audio);
   const sceneMgr = new SceneManager(introCanvas, perfMgr);
   const textCtrl = new TextController(eventConfig.event, eventConfig.countdown);
 
+  let scToastTimer = null;
+  function showScToast(msg) {
+    if (!scToast) return;
+    scToast.textContent = msg;
+    scToast.classList.remove('hidden');
+    clearTimeout(scToastTimer);
+    scToastTimer = setTimeout(() => scToast.classList.add('hidden'), 2600);
+  }
+
+  function showToast(msg, ms = 3600) {
+    if (!statusToast) return;
+    statusToast.textContent = msg;
+    statusToast.classList.remove('hidden');
+    setTimeout(() => statusToast.classList.add('hidden'), ms);
+  }
+
   audioClock.onNoAudio((note) => showToast(`Audio fallback (${note}) — running on wall clock.`));
 
+  // Intro 3D stage
   const dots = new DotGridEffect(sceneMgr.contentGroup);
   const veil = new VeilReveal(sceneMgr.contentGroup, eventConfig.palette);
   const poster = new PosterDisplay(sceneMgr.contentGroup, eventConfig.poster);
@@ -132,20 +114,32 @@ async function bootstrap() {
   const decor = new DecorSystem(sceneMgr.contentGroup, decorConfig, budgetMgr);
   const uiPanels = new FloatingUIPanels(floatingUiEl, uiConfig, eventConfig, budgetMgr);
 
+  // Interactive 3D Exhibition Universe (lazy-loaded on enter)
+  const showcase = new ShowcaseUniverse(showcaseCanvas, eventConfig, soundFX, {
+    onInspect: (msg) => showScToast(msg),
+  });
+
+  // Real MediaPipe Hand Landmarker (opt-in webcam interaction, never runs in WebXR AR)
+  const handTracker = new HandTrackingController({
+    onPalmTrigger: (gesture) => {
+      soundFX.playPalmPress();
+      showcase.playStageReveal();
+      showScToast(`Hand gesture (${gesture}) → Stage Reveal!`);
+    },
+  });
+
   budgetMgr.onDowngrade(() => {
     decor.applyCaps();
     uiPanels.applyCaps();
   });
 
-  // Preload intro assets
-  let posterProg = 0;
-  let modelsProg = 0;
-  let decorProg = 0;
+  // Preload intro assets only (lazy-load showcase GLBs on open)
+  let posterProg = 0, modelsProg = 0, decorProg = 0;
   const updatePreload = () => {
     const pct = Math.round((posterProg * 0.25 + modelsProg * 0.55 + decorProg * 0.2) * 100);
     if (preloadFill) preloadFill.style.width = `${pct}%`;
-    if (preloadLabel) preloadLabel.textContent = pct >= 100 ? 'Intro ready!' : `Loading intro assets… ${pct}%`;
-    if (pct >= 100) setTimeout(() => preloadWrap?.classList.add('done'), 450);
+    if (preloadLabel) preloadLabel.textContent = pct >= 100 ? 'Ready!' : `Loading exhibition… ${pct}%`;
+    if (pct >= 100) setTimeout(() => preloadWrap?.classList.add('done'), 400);
   };
 
   Promise.all([
@@ -156,14 +150,8 @@ async function bootstrap() {
 
   const timeline = new RevealTimeline(timelineConfig, perfMgr.reducedMotion, {
     onResetVisuals: () => {
-      dots.hide();
-      veil.hide();
-      poster.hide();
-      models.hideAll();
-      particles.hide();
-      decor.reset();
-      uiPanels.reset();
-      textCtrl.hideCountdown();
+      dots.hide(); veil.hide(); poster.hide(); models.hideAll(); particles.hide();
+      decor.reset(); uiPanels.reset(); textCtrl.hideCountdown();
       shockwaveEl?.classList.add('hidden');
       introActions?.classList.add('hidden');
       skipHint?.classList.remove('hidden');
@@ -172,30 +160,13 @@ async function bootstrap() {
       idleScreen?.classList.add('hidden');
       skipHint?.classList.remove('hidden');
     },
-    onEnterScan: () => {
-      dots.start();
-    },
-    onCountdownHit: (num) => {
-      dots.hide();
-      textCtrl.showCountdownStep(num);
-    },
-    onExitCountdown: () => {
-      textCtrl.hideCountdown();
-    },
-    onEnterVeil: () => {
-      poster.setRevealProgress(0.25);
-      veil.start();
-    },
-    onExitVeil: () => {
-      veil.hide();
-    },
-    onEnterPoster: () => {
-      poster.show();
-    },
-    onEnterModels: () => {
-      poster.setRevealProgress(1);
-      models.startReveal();
-    },
+    onEnterScan: () => dots.start(),
+    onCountdownHit: (num) => { dots.hide(); textCtrl.showCountdownStep(num); },
+    onExitCountdown: () => textCtrl.hideCountdown(),
+    onEnterVeil: () => { poster.setRevealProgress(0.25); veil.start(); },
+    onExitVeil: () => veil.hide(),
+    onEnterPoster: () => poster.show(),
+    onEnterModels: () => { poster.setRevealProgress(1); models.startReveal(); },
     onEnterDrop: () => {
       if (!perfMgr.reducedMotion && shockwaveEl) {
         shockwaveEl.classList.remove('hidden');
@@ -216,7 +187,6 @@ async function bootstrap() {
     },
   });
 
-  // Tap on intro canvas advances to next cue
   introCanvas?.addEventListener('click', () => {
     if (timeline.isPlayingSequence()) {
       const nextT = timeline.getNextCueTime(audioClock.t);
@@ -228,39 +198,56 @@ async function bootstrap() {
     }
   });
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) audioClock.pause();
-    else if (!timeline.isIdle() && !introView?.classList.contains('hidden')) audioClock.resume();
-  });
-
   sceneMgr.onFrame = (dt, dtMs) => {
     budgetMgr.recordFrame(dtMs);
     const t = audioClock.update(timeline.getSpeedMultiplier());
     timeline.update(t);
     decor.update(t, timeline.isIdle(), dt);
     uiPanels.update(t, timeline.isIdle(), timeline.cues);
-    const posterAnim = poster.update(dt);
-    const modelsAnim = models.update(dt, perfMgr.reducedMotion);
-    const particlesAnim = particles.update(dt);
+    const pA = poster.update(dt);
+    const mA = models.update(dt, perfMgr.reducedMotion);
+    const ptA = particles.update(dt);
     perfMgr.setSyncDebug(timeline.getDebugInfo(t), budgetMgr.counts);
-    return !timeline.isIdle() || posterAnim || modelsAnim || particlesAnim;
+    return !timeline.isIdle() || pA || mA || ptA;
   };
   sceneMgr.startLoop();
 
-  // Switch between Intro Page and Real <model-viewer> AR View
-  function openARView() {
-    audioClock.pause();
-    sceneMgr.stopLoop();
-    introView?.classList.add('hidden');
-    arView?.classList.remove('hidden');
-    updateARSupportState();
-    setTimeout(updateARSupportState, 300);
-  }
-
-  function backToIntro() {
+  // ---- View Switching ----
+  function showIntro() {
+    handTracker.stop();
+    handPanel?.classList.add('hidden');
+    showcase.stop();
+    showcaseView?.classList.add('hidden');
     arView?.classList.add('hidden');
     introView?.classList.remove('hidden');
     sceneMgr.startLoop();
+  }
+
+  async function openShowcase() {
+    audioClock.pause();
+    sceneMgr.stopLoop();
+    introView?.classList.add('hidden');
+    arView?.classList.add('hidden');
+    showcaseView?.classList.remove('hidden');
+    showcase.start();
+    if (!showcase.loaded) {
+      showScToast('Loading interactive 3D exhibition…');
+      await showcase.loadAll();
+      showScToast('Tap mascot parts or stage button to interact!');
+    }
+  }
+
+  function openARView() {
+    handTracker.stop();
+    handPanel?.classList.add('hidden');
+    audioClock.pause();
+    sceneMgr.stopLoop();
+    showcase.stop();
+    introView?.classList.add('hidden');
+    showcaseView?.classList.add('hidden');
+    arView?.classList.remove('hidden');
+    updateARSupportState();
+    setTimeout(updateARSupportState, 300);
   }
 
   function updateARSupportState() {
@@ -268,65 +255,44 @@ async function bootstrap() {
     const isSecure = window.isSecureContext;
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
     const isAndroid = /Android/i.test(navigator.userAgent);
-    const supported = Boolean(mv.canActivateAR);
 
-    if (supported) {
+    if (mv.canActivateAR) {
       arUnsupportedBanner?.classList.add('hidden');
-      if (mvArBtn) {
-        mvArBtn.disabled = false;
-        mvArBtn.innerHTML = '<span>⌖</span> View in AR';
-      }
-      if (arModeBadge) {
-        arModeBadge.textContent = isIOS ? 'QUICK LOOK AR' : 'WEBXR AR READY';
-      }
+      if (mvArBtn) { mvArBtn.disabled = false; mvArBtn.textContent = 'View in AR'; }
+      if (arModeBadge) arModeBadge.textContent = isIOS ? 'QUICK LOOK AR' : 'WEBXR AR READY';
       return;
     }
 
-    // Never permanently lock out mobile Scene Viewer / Quick Look before async check finishes
     if (!isSecure) {
       arUnsupportedBanner?.classList.remove('hidden');
-      const span = arUnsupportedBanner?.querySelector('span');
-      if (span) span.textContent = 'AR camera requires HTTPS (open the Vercel/Netlify/HTTPS link on your phone).';
-      if (mvArBtn) {
-        mvArBtn.disabled = false;
-        mvArBtn.innerHTML = '<span>⌖</span> Open AR (Needs HTTPS)';
-      }
+      const s = arUnsupportedBanner?.querySelector('span');
+      if (s) s.textContent = 'AR camera requires HTTPS (open the Vercel/Netlify/HTTPS link).';
+      if (mvArBtn) { mvArBtn.disabled = false; mvArBtn.textContent = 'Open AR (Needs HTTPS)'; }
       if (arModeBadge) arModeBadge.textContent = 'HTTPS REQUIRED';
     } else if (isIOS || isAndroid) {
       arUnsupportedBanner?.classList.add('hidden');
       if (mvArBtn) {
         mvArBtn.disabled = false;
-        mvArBtn.innerHTML = isIOS ? '<span>⌖</span> Open Quick Look AR' : '<span>⌖</span> Open AR Camera';
+        mvArBtn.textContent = isIOS ? 'Open Quick Look AR' : 'Open AR Camera';
       }
       if (arModeBadge) arModeBadge.textContent = isIOS ? 'IOS QUICK LOOK' : 'ANDROID AR';
     } else {
       arUnsupportedBanner?.classList.remove('hidden');
-      if (mvArBtn) {
-        mvArBtn.disabled = true;
-        mvArBtn.textContent = 'AR not supported on this device';
-      }
+      if (mvArBtn) { mvArBtn.disabled = true; mvArBtn.textContent = 'AR not supported on this device'; }
       if (arModeBadge) arModeBadge.textContent = '3D ORBIT ONLY';
     }
   }
 
-  // Wait for <model-viewer> custom element & async WebXR capability check
   customElements.whenDefined('model-viewer').then(() => {
-    mv?.addEventListener('load', () => {
-      updateARSupportState();
-      setTimeout(updateARSupportState, 250);
-    });
+    mv?.addEventListener('load', () => { updateARSupportState(); setTimeout(updateARSupportState, 250); });
     setTimeout(updateARSupportState, 300);
     updateARSupportState();
   });
 
-  // Explicit click handler on View in AR slot button for reliable activation
   mvArBtn?.addEventListener('click', () => {
-    if (mv && typeof mv.activateAR === 'function') {
-      mv.activateAR();
-    }
+    if (mv && typeof mv.activateAR === 'function') mv.activateAR();
   });
 
-  // Listen for real WebXR AR session state changes
   mv?.addEventListener('ar-status', (ev) => {
     const status = ev.detail?.status;
     const inAR = status === 'session-started' || status === 'object-placed';
@@ -339,39 +305,26 @@ async function bootstrap() {
     }
   });
 
-  // Minimal AR overlay bar controls (inside WebXR dom-overlay)
   let currentScale = 1.0;
   function applyScale(next) {
     currentScale = Math.max(0.35, Math.min(2.5, next));
     if (mv) mv.scale = `${currentScale} ${currentScale} ${currentScale}`;
   }
 
-  document.getElementById('ar-back')?.addEventListener('click', () => {
-    backToIntro();
-  });
-
+  document.getElementById('ar-back')?.addEventListener('click', openShowcase);
   document.getElementById('ar-reset')?.addEventListener('click', () => {
     currentScale = 1.0;
     if (mv) {
       mv.scale = '1 1 1';
       mv.cameraOrbit = 'auto auto auto';
-      if (typeof mv.activateAR === 'function' && mv.canActivateAR) {
-        mv.activateAR();
-      }
+      if (mv.canActivateAR && typeof mv.activateAR === 'function') mv.activateAR();
     }
   });
-
-  document.getElementById('ar-bigger')?.addEventListener('click', () => {
-    applyScale(currentScale + 0.2);
-  });
-
-  document.getElementById('ar-smaller')?.addEventListener('click', () => {
-    applyScale(currentScale - 0.2);
-  });
-
+  document.getElementById('ar-bigger')?.addEventListener('click', () => applyScale(currentScale + 0.2));
+  document.getElementById('ar-smaller')?.addEventListener('click', () => applyScale(currentScale - 0.2));
   document.getElementById('ar-details')?.addEventListener('click', () => textCtrl.toggleSheet());
 
-  // Intro buttons
+  // Navigation buttons
   startBtn?.addEventListener('click', async () => {
     startBtn.disabled = true;
     await audioClock.startFromTap(timeline.getStartOffset());
@@ -379,16 +332,20 @@ async function bootstrap() {
     sceneMgr.setAnimating(true);
     sceneMgr.markDirty();
   });
-
   muteBtn?.addEventListener('click', () => {
     const muted = audioClock.toggleMute();
+    soundFX.setMuted(muted);
     muteBtn.textContent = muted ? '🔇' : '🔊';
   });
 
-  document.getElementById('btn-skip-intro')?.addEventListener('click', openARView);
+  document.getElementById('btn-skip-intro')?.addEventListener('click', openShowcase);
+  document.getElementById('idle-direct-3d')?.addEventListener('click', openShowcase);
+  document.getElementById('btn-go-showcase')?.addEventListener('click', openShowcase);
+  document.getElementById('btn-sc-back')?.addEventListener('click', showIntro);
   document.getElementById('idle-direct-ar')?.addEventListener('click', openARView);
   document.getElementById('btn-go-ar')?.addEventListener('click', openARView);
-  document.getElementById('btn-back-intro')?.addEventListener('click', backToIntro);
+  document.getElementById('btn-sc-ar')?.addEventListener('click', openARView);
+  document.getElementById('btn-back-showcase')?.addEventListener('click', openShowcase);
 
   document.getElementById('btn-intro-replay')?.addEventListener('click', async () => {
     timeline.replay();
@@ -396,8 +353,53 @@ async function bootstrap() {
     sceneMgr.markDirty();
   });
 
+  // On-demand Event Details Bottom Sheet buttons
   document.getElementById('btn-intro-details')?.addEventListener('click', () => textCtrl.openSheet());
+  document.getElementById('btn-sc-details')?.addEventListener('click', () => textCtrl.openSheet());
   document.getElementById('btn-viewer-details')?.addEventListener('click', () => textCtrl.openSheet());
+
+  // Interactive 3D Showcase toolbar controls
+  document.querySelectorAll('[data-mat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-mat]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      showcase.setMaterialMode(btn.dataset.mat);
+    });
+  });
+
+  document.getElementById('sc-reveal-btn')?.addEventListener('click', () => showcase.playStageReveal());
+  document.getElementById('sc-wave-btn')?.addEventListener('click', () => {
+    showcase.playClip('mascot:Wave', true);
+    soundFX.playWave();
+  });
+  document.getElementById('sc-ripple-btn')?.addEventListener('click', () => {
+    showcase.triggerRipple();
+    soundFX.playSelect();
+  });
+  const playBtn = document.getElementById('sc-play-btn');
+  playBtn?.addEventListener('click', () => {
+    showcase.setPlaying(!showcase.playing);
+    playBtn.textContent = showcase.playing ? 'Pause' : 'Play';
+  });
+
+  // Hand Tracking opt-in toggle
+  document.getElementById('btn-hand-toggle')?.addEventListener('click', async () => {
+    if (handTracker.active) {
+      handTracker.stop();
+      handPanel?.classList.add('hidden');
+    } else {
+      handPanel?.classList.remove('hidden');
+      await handTracker.start();
+    }
+  });
+  document.getElementById('hand-close')?.addEventListener('click', () => {
+    handTracker.stop();
+    handPanel?.classList.add('hidden');
+  });
+  document.getElementById('palm-button')?.addEventListener('click', () => {
+    soundFX.playPalmPress();
+    showcase.playStageReveal();
+  });
 }
 
 bootstrap();

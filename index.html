@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b0914" />
-  <title>UNVEIL — Coders' Club, GPREC</title>
+  <meta name="theme-color" content="#06040e" />
+  <title>UNVEIL — Everyone Starts as a Draft</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -12,7 +12,7 @@
 
   <link rel="stylesheet" href="css/styles.css" />
 
-  <!-- Pinned Three.js v0.170.0 for the on-page cinematic intro stage (NOT used for AR) -->
+  <!-- Pinned Three.js v0.170.0 for the on-page intro & interactive 3D exhibition -->
   <script type="importmap">
     {
       "imports": {
@@ -22,35 +22,33 @@
     }
   </script>
 
-  <!-- Official Google <model-viewer> v4.0.0 for REAL WebXR / Scene Viewer / AR Quick Look -->
+  <!-- Official Google <model-viewer> v4.0.0 for REAL WebXR / Scene Viewer / iOS Quick Look AR -->
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 </head>
 <body>
   <div id="app" class="app-root">
     <!-- ========================================================== -->
-    <!-- PHASE 1: ON-PAGE CINEMATIC INTRO (NOT AR, NO CAMERA FEED)  -->
+    <!-- VIEW 1: CINEMATIC ON-PAGE INTRO (NOT AR)                   -->
     <!-- ========================================================== -->
-    <section id="intro-view" class="intro-view" aria-label="Cinematic Event Intro">
+    <section id="intro-view" class="intro-view" aria-label="UNVEIL Cinematic Intro">
       <div class="intro-backdrop" aria-hidden="true"></div>
       <canvas id="intro-canvas" class="intro-canvas"></canvas>
       <div class="scanlines-overlay" aria-hidden="true"></div>
       <div id="impact-shockwave" class="impact-shockwave hidden" aria-hidden="true"></div>
       <div id="floating-ui-layer" class="floating-ui-layer hidden"></div>
 
-      <!-- Top HUD -->
       <header class="hud-top">
         <div class="brand-pill">
           <span class="brand-dot"></span>
           <span id="hud-organizer">CODERS' CLUB, GPREC</span>
         </div>
         <div class="hud-right">
-          <button id="mute-btn" class="mute-btn" type="button" aria-label="Mute or unmute audio" title="Mute / Unmute">🔊</button>
-          <button id="btn-skip-intro" class="skip-pill-btn" type="button">Skip to AR →</button>
+          <button id="mute-btn" class="mute-btn" type="button" aria-label="Mute or unmute audio">🔊</button>
+          <button id="btn-skip-intro" class="skip-pill-btn" type="button">Explore 3D →</button>
           <button id="fps-tap-zone" class="fps-tap-zone" aria-label="Sync Debug toggle" tabindex="-1"></button>
         </div>
       </header>
 
-      <!-- Sync Debug & FPS Overlay (5 taps top-right) -->
       <aside id="debug-overlay" class="debug-overlay hidden" aria-live="off">
         <div id="debug-fps">FPS: --</div>
         <div id="debug-tier">Quality: --</div>
@@ -58,26 +56,30 @@
         <div id="debug-counts">Decor:0 Quads:0 UI:0</div>
       </aside>
 
-      <!-- Preload bar -->
       <div id="preload-bar-wrap" class="preload-wrap" aria-live="polite">
         <div class="preload-track"><div id="preload-fill" class="preload-fill"></div></div>
-        <span id="preload-label" class="preload-label">Loading intro assets… 0%</span>
+        <span id="preload-label" class="preload-label">Loading exhibition… 0%</span>
       </div>
 
-      <!-- Status notice -->
       <div id="status-toast" class="status-toast hidden" role="status" aria-live="polite"></div>
 
-      <!-- Center: IDLE card & Countdown -->
       <main class="stage-center">
         <section id="idle-screen" class="idle-screen">
-          <div class="y2k-sticker-badge">★ Y2K SCRAPBOOK SHOWCASE ★</div>
-          <h1 id="idle-title" class="idle-title">UNVEIL</h1>
-          <p id="idle-sub" class="idle-sub">Coders' Club, GPREC • Frontend UI Workshop &amp; Portfolio Competition</p>
+          <img
+            src="assets/images/transparent/frames/unveil-wordmark-chrome.png"
+            alt="UNVEIL Chrome Wordmark"
+            class="idle-wordmark-img"
+          />
+          <p id="idle-sub" class="idle-sub">Everyone starts as a draft.</p>
           <button id="start-btn" class="start-btn" type="button">
             <span class="start-pulse"></span>
             <span>TAP TO BEGIN</span>
           </button>
-          <button id="idle-direct-ar" class="ghost-btn" type="button">Open 3D / Real AR Directly →</button>
+          <div class="idle-quick-links">
+            <button id="idle-direct-3d" class="ghost-btn" type="button">Interactive 3D</button>
+            <span class="dot-sep">•</span>
+            <button id="idle-direct-ar" class="ghost-btn" type="button">View in AR</button>
+          </div>
         </section>
 
         <div id="countdown-display" class="countdown-display hidden" aria-live="assertive">
@@ -85,35 +87,85 @@
         </div>
       </main>
 
-      <!-- Intro finale actions -->
       <div id="intro-actions" class="intro-actions hidden">
-        <button id="btn-go-ar" class="ar-primary-btn" type="button">
-          <span>⌖</span> View in AR
-        </button>
+        <button id="btn-go-ar" class="ar-primary-btn" type="button">View in AR</button>
         <div class="intro-secondary-row">
-          <button id="btn-intro-replay" class="ctrl-btn" type="button">↺ Replay</button>
-          <button id="btn-intro-details" class="ctrl-btn" type="button">ⓘ Event details</button>
+          <button id="btn-go-showcase" class="ctrl-btn" type="button">Explore 3D</button>
+          <button id="btn-intro-replay" class="ctrl-btn" type="button">Replay</button>
+          <button id="btn-intro-details" class="ctrl-btn" type="button">Event details</button>
         </div>
       </div>
 
-      <!-- Skip cue hint during playback -->
       <div id="skip-hint" class="skip-hint hidden">Tap anywhere to advance cue</div>
     </section>
 
     <!-- ========================================================== -->
-    <!-- PHASE 2: REAL <model-viewer> 3D + AR (WebXR / Quick Look)  -->
+    <!-- VIEW 2: INTERACTIVE 3D EXHIBITION (Three.js + Raycaster)   -->
     <!-- ========================================================== -->
-    <section id="ar-view" class="ar-view hidden" aria-label="Real 3D and AR Model Viewer">
+    <section id="showcase-view" class="showcase-view hidden" aria-label="Interactive 3D Exhibition">
+      <div class="intro-backdrop" aria-hidden="true"></div>
+      <canvas id="showcase-canvas" class="showcase-canvas"></canvas>
+
       <header class="hud-top">
-        <button id="btn-back-intro" class="skip-pill-btn" type="button">← Intro</button>
-        <span id="ar-mode-badge" class="sensing-badge">3D VIEWER</span>
+        <button id="btn-sc-back" class="skip-pill-btn" type="button">← Intro</button>
+        <div class="hud-right">
+          <button id="btn-hand-toggle" class="skip-pill-btn" type="button">Hand Track</button>
+          <button id="btn-sc-ar" class="ar-mini-btn" type="button">View in AR</button>
+        </div>
+      </header>
+
+      <div id="sc-toast" class="sc-toast hidden" role="status"></div>
+
+      <!-- Optional Screen-Space MediaPipe Hand Tracking Window -->
+      <div id="hand-panel" class="hand-panel hidden">
+        <div class="hand-panel-head">
+          <span>Hand Tracking (Screen-Space)</span>
+          <button id="hand-close" class="hand-close" type="button" aria-label="Stop hand tracking">✕</button>
+        </div>
+        <div class="hand-stage">
+          <video id="hand-video" playsinline muted autoplay></video>
+          <canvas id="hand-canvas" width="240" height="180"></canvas>
+        </div>
+        <div id="hand-status" class="hand-status">Show open palm • Pinch to press</div>
+      </div>
+
+      <!-- Holographic Palm Button (appears ONLY when a real hand is detected) -->
+      <button id="palm-button" class="palm-button hidden" type="button">
+        <span>✦</span> UNVEIL
+      </button>
+
+      <!-- Compact Interactive Controls Drawer -->
+      <footer class="sc-controls">
+        <div class="sc-row">
+          <button class="sc-chip active" data-mat="original" type="button">Original</button>
+          <button class="sc-chip" data-mat="chrome" type="button">Chrome</button>
+          <button class="sc-chip" data-mat="holographic" type="button">Holo GLSL</button>
+          <button class="sc-chip" data-mat="liquid" type="button">Liquid</button>
+        </div>
+        <div class="sc-row">
+          <button class="sc-chip" id="sc-reveal-btn" type="button">Stage Reveal</button>
+          <button class="sc-chip" id="sc-wave-btn" type="button">Mascot Wave</button>
+          <button class="sc-chip" id="sc-play-btn" type="button">Pause</button>
+          <button class="sc-chip" id="sc-ripple-btn" type="button">Ripple</button>
+          <button class="sc-chip sc-chip-accent" id="btn-sc-details" type="button">Event details</button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- VIEW 3: REAL <model-viewer> AR (WebXR / Scene Viewer / iOS)-->
+    <!-- ========================================================== -->
+    <section id="ar-view" class="ar-view hidden" aria-label="Real Augmented Reality Viewer">
+      <header class="hud-top">
+        <button id="btn-back-showcase" class="skip-pill-btn" type="button">← Back</button>
+        <span id="ar-mode-badge" class="sensing-badge">REAL AR</span>
       </header>
 
       <model-viewer
         id="mv"
         class="mv-element"
-        src="assets/models/unveil-stage.glb"
-        ios-src="assets/models/unveil-stage.usdz"
+        src="assets/models/event-stage.glb"
+        ios-src="assets/models/event-stage.usdz"
         ar
         ar-modes="webxr scene-viewer quick-look"
         ar-placement="floor"
@@ -121,41 +173,40 @@
         camera-controls
         autoplay
         shadow-intensity="1"
-        shadow-softness="0.8"
+        shadow-softness="0.85"
         environment-image="neutral"
         touch-action="pan-y"
-        alt="UNVEIL 3D Scrapbook Scene"
+        alt="UNVEIL Full Exhibition Stage"
       >
-        <!-- Official AR trigger slot (hidden/replaced with honest status if unsupported) -->
-        <button id="mv-ar-btn" slot="ar-button" class="mv-ar-cta" type="button">
-          <span>⌖</span> View in AR
+        <button slot="hotspot-marquee" class="mv-hotspot" data-position="0 1.24 0.08" data-normal="0 0 1" type="button">
+          <span class="mv-hotspot-dot"></span>
+          <span class="mv-hotspot-label">UNVEIL Marquee</span>
         </button>
 
-        <!-- Minimal AR overlay bar (rendered inside WebXR dom-overlay during AR session) -->
+        <button id="mv-ar-btn" slot="ar-button" class="mv-ar-cta" type="button">
+          View in AR
+        </button>
+
+        <!-- Minimal WebXR dom-overlay bar during AR session -->
         <div id="ar-dom-overlay" class="ar-overlay-bar hidden" role="toolbar" aria-label="AR Controls">
-          <button id="ar-back" class="ar-ctrl-btn" type="button">← Back</button>
-          <button id="ar-reset" class="ar-ctrl-btn" type="button">↺ Reset</button>
-          <button id="ar-bigger" class="ar-ctrl-btn" type="button">＋ Big</button>
-          <button id="ar-smaller" class="ar-ctrl-btn" type="button">－ Small</button>
-          <button id="ar-details" class="ar-ctrl-btn ar-ctrl-accent" type="button">ⓘ Details</button>
+          <button id="ar-back" class="ar-ctrl-btn" type="button">Back</button>
+          <button id="ar-reset" class="ar-ctrl-btn" type="button">Reset</button>
+          <button id="ar-bigger" class="ar-ctrl-btn" type="button">Bigger</button>
+          <button id="ar-smaller" class="ar-ctrl-btn" type="button">Smaller</button>
+          <button id="ar-details" class="ar-ctrl-btn ar-ctrl-accent" type="button">Details</button>
         </div>
 
-        <!-- AR Prompt shown by model-viewer when scanning floor -->
         <div id="ar-prompt" class="mv-ar-prompt">
           Move your phone slowly to scan the floor, then tap to place.
         </div>
       </model-viewer>
 
-      <!-- Non-AR unsupported status notice (only shown when canActivateAR is false) -->
       <div id="ar-unsupported-banner" class="ar-unsupported-banner hidden" role="status">
         <span>AR not supported on this device — showing 3D orbit viewer only.</span>
       </div>
 
-      <!-- Event Details bar (outside active AR session) -->
       <footer id="viewer-footer" class="viewer-footer">
-        <div class="viewer-actions">
-          <button id="btn-viewer-details" class="ctrl-btn" type="button">ⓘ Event details</button>
-        </div>
+        <button id="btn-viewer-details" class="ctrl-btn" type="button">Event details</button>
       </footer>
     </section>
 
@@ -176,7 +227,6 @@
       <a id="sheet-cta" class="cta-btn hidden" href="#register" target="_blank" rel="noopener"></a>
     </aside>
 
-    <!-- WebGL unavailable fallback -->
     <div id="webgl-fallback" class="webgl-fallback hidden" role="region" aria-label="Event Poster Fallback">
       <div class="fallback-card">
         <img id="fallback-poster-img" src="assets/images/poster-front.webp" alt="UNVEIL Event Poster" />
