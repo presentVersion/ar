@@ -81,6 +81,7 @@
 
     <header class="top-bar">
       <button id="btn-hand-home" class="nav-pill" type="button">← Home</button>
+      <button id="btn-sound-toggle" class="nav-pill" type="button" aria-label="Toggle sound effects">🔊 Sound</button>
     </header>
 
     <div id="clip-toast" class="clip-toast hidden" aria-live="polite"></div>
@@ -127,7 +128,9 @@
 
   <script type="module">
     import { WristProjector } from './js/wrist-projector.js';
+    import { SoundFX } from './js/sound.js';
 
+    const sfx = new SoundFX();
     const screenHome = document.getElementById('screen-home');
     const screenHand = document.getElementById('screen-hand');
 
@@ -177,7 +180,13 @@
     const projectorCanvas = document.getElementById('projector-canvas');
     const btnToggleHolo = document.getElementById('btn-toggle-holo');
     const btnEnterAR = document.getElementById('btn-enter-ar');
+    const btnSoundToggle = document.getElementById('btn-sound-toggle');
     const clipToast = document.getElementById('clip-toast');
+
+    btnSoundToggle.addEventListener('click', () => {
+      sfx.setMuted(!sfx.muted);
+      btnSoundToggle.textContent = sfx.muted ? '🔇 Muted' : '🔊 Sound';
+    });
 
     let holoOpen = false;
     let wristVisible = false;
@@ -195,7 +204,11 @@
       if (projector) return projector;
       try {
         projector = new WristProjector(projectorCanvas, {
-          onClip: (clipName) => showClipToast(clipName),
+          onWristLock: () => sfx.playWristLock(),
+          onClip: (clipName) => {
+            showClipToast(clipName);
+            sfx.playForClip(clipName);
+          },
           onHologramTap: () => launchARImmediate(),
         });
       } catch (err) {
@@ -277,7 +290,7 @@
         mediaStream = null;
       }
       wristVisible = false;
-      projector?.updateFromLandmarks(null, isFront);
+      projector?.updateFromLandmarks(null, 'Right', isFront);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
 
@@ -356,10 +369,11 @@
         lastVideoTime = video.currentTime;
         const res = handLandmarker.detectForVideo(video, performance.now());
         const hand = res?.landmarks?.[0];
+        const handedness = res?.handedness?.[0]?.[0]?.categoryName || 'Right';
 
         if (hand) {
           wristVisible = true;
-          projector?.updateFromLandmarks(hand, isFront);
+          projector?.updateFromLandmarks(hand, handedness, isFront);
           if (!holoOpen) btnToggleHolo.classList.remove('hidden');
 
           const wrist = hand[0];
@@ -385,7 +399,7 @@
           lastSnapDist = snapDist;
         } else {
           wristVisible = false;
-          projector?.updateFromLandmarks(null, isFront);
+          projector?.updateFromLandmarks(null, 'Right', isFront);
           wasPinched = false;
           if (!holoOpen) {
             btnToggleHolo.classList.add('hidden');
@@ -399,6 +413,7 @@
 
     // Navigation (Home <-> Rear-Cam 3D Wrist Projector; NO middle 3D preview page)
     document.getElementById('btn-open-hand').addEventListener('click', () => {
+      sfx.unlock(); // Unlock Web Audio immediately inside the trusted user tap!
       closeHolo();
       screenHome.classList.add('hidden');
       screenHand.classList.remove('hidden');
