@@ -3,15 +3,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 /**
- * UNVEIL — Realistic 3D Spatial Wrist Projector
- * True parent-child Three.js scene graph:
- *   Scene
- *   └── wristAnchor (driven by MediaPipe multi-landmark pose: #0, #5, #9, #17)
- *       └── watchRoot (physical 3D watch body + wraparound curved strap + crown + lugs + projector lens)
- *           └── hologramAnchor (origin = projector lens, local Y = normal above watch face)
- *               ├── projectionBeam (volumetric cyan-violet cone)
- *               ├── emitterRings (subtle concentric optical rings)
- *               └── unveil-sculpture.glb (REAL GLB with AnimationMixer + Raycaster mesh interaction!)
+ * UNVEIL — Realistic Open-Arch 3D Spatial Wrist Projector
+ * - NO clunky full bottom strap donut: two articulated chrome/obsidian cuff wings
+ *   hinge open on entry and SNAP inward to lock cleanly around the sides of the wrist.
+ * - Projects the ACTUAL unveil-sculpture.glb rendered with a custom transparent
+ *   emerald-green GLSL hologram shader (Fresnel rim + scrolling scanlines + micro-glitch),
+ *   volumetric green emitter cone, rotating aperture rings, and rising holo-motes.
  */
 export class WristProjector {
   constructor(canvas, callbacks = {}) {
@@ -19,8 +16,8 @@ export class WristProjector {
     this.callbacks = callbacks;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(45, 1, 0.05, 30);
-    this.camera.position.set(0, 0, 2.2);
+    this.camera = new THREE.PerspectiveCamera(44, 1, 0.05, 30);
+    this.camera.position.set(0, 0, 2.25);
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
@@ -33,16 +30,15 @@ export class WristProjector {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.25;
 
-    // Realistic studio reflections for polished chrome watch & sculpture
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-    this.scene.add(new THREE.HemisphereLight(0xf5f3ff, 0x160d2e, 1.1));
-    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    this.scene.add(new THREE.HemisphereLight(0xe6fff5, 0x091614, 1.15));
+    const key = new THREE.DirectionalLight(0xffffff, 2.4);
     key.position.set(2, 3, 4);
     this.scene.add(key);
-    const rim = new THREE.DirectionalLight(0x60cfff, 1.4);
-    rim.position.set(-2, 1, -2);
+    const rim = new THREE.DirectionalLight(0x2effa4, 1.6);
+    rim.position.set(-2.5, 1.2, -1.8);
     this.scene.add(rim);
 
     // ---- Scene Graph Hierarchy ----
@@ -55,22 +51,31 @@ export class WristProjector {
     this.watchRoot.name = 'WatchRoot';
     this.wristAnchor.add(this.watchRoot);
 
+    this._emitterRings = [];
+    this._holoUniforms = {
+      uTime: { value: 0 },
+      uGlitch: { value: 0 },
+      uColorCore: { value: new THREE.Color(0x00e68a) },
+      uColorRim: { value: new THREE.Color(0xb8ffdf) },
+    };
+    this._holoMaterials = [];
+    this._cuffLock = 0; // 0 = swung open, 1 = snapped locked onto wrist
+    this._cuffTarget = 0;
+    this._glitchBurst = 0;
+    this._pulseT = 0;
+
     this._buildPhysicalWatch();
 
     this.hologramAnchor = new THREE.Group();
     this.hologramAnchor.name = 'HologramAnchor';
-    // Origin directly at the optical projector lens on the watch face
     this.hologramAnchor.position.set(0, 0.058, 0);
     this.hologramAnchor.visible = false;
     this.hologramAnchor.scale.setScalar(0.01);
     this.watchRoot.add(this.hologramAnchor);
 
-    this._emitterRings = [];
-    this._pulseT = 0;
-
     this._buildProjectionOptics();
 
-    // Actual UNVEIL GLB loaded into hologramAnchor
+    // Actual UNVEIL GLB loaded inside hologramAnchor
     this.sculptureRoot = null;
     this.mixer = null;
     this.actions = {};
@@ -85,7 +90,7 @@ export class WristProjector {
     this._lostFrames = 0;
     this._returnTimer = null;
 
-    // Reusable temporaries (zero per-frame GC allocation)
+    // Pre-allocated math temporaries (zero per-frame GC allocation)
     this._tmpX = new THREE.Vector3();
     this._tmpY = new THREE.Vector3();
     this._tmpZ = new THREE.Vector3();
@@ -102,130 +107,285 @@ export class WristProjector {
   }
 
   _buildPhysicalWatch() {
-    const chrome = new THREE.MeshStandardMaterial({ color: 0xeaf0ff, metalness: 0.97, roughness: 0.09 });
-    const obsidian = new THREE.MeshStandardMaterial({ color: 0x100b22, metalness: 0.85, roughness: 0.25 });
-    const ledMat = new THREE.MeshStandardMaterial({ color: 0xc4b5fd, emissive: 0x8b5cf6, emissiveIntensity: 1.4, metalness: 0.3, roughness: 0.15 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x60cfff, metalness: 0.25, roughness: 0.06, transparent: true, opacity: 0.32 });
-    const lensMat = new THREE.MeshStandardMaterial({ color: 0x60cfff, emissive: 0x60cfff, emissiveIntensity: 1.8, metalness: 0.4, roughness: 0.1 });
+    const chrome = new THREE.MeshStandardMaterial({ color: 0xeaf2ff, metalness: 0.98, roughness: 0.09 });
+    const gunmetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.92, roughness: 0.22 });
+    const obsidian = new THREE.MeshStandardMaterial({ color: 0x090f12, metalness: 0.85, roughness: 0.25 });
+    const ledMat = new THREE.MeshStandardMaterial({
+      color: 0x86efac,
+      emissive: 0x00ff99,
+      emissiveIntensity: 1.5,
+      metalness: 0.3,
+      roughness: 0.14,
+    });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0x6effc1,
+      metalness: 0.2,
+      roughness: 0.05,
+      transparent: true,
+      opacity: 0.24,
+    });
+    const lensMat = new THREE.MeshStandardMaterial({
+      color: 0xa7f3d0,
+      emissive: 0x00ff9c,
+      emissiveIntensity: 2.2,
+      metalness: 0.4,
+      roughness: 0.08,
+    });
 
-    // Subtle octagonal chamfered metallic case
-    const caseMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.155, 0.052, 8), chrome);
-    caseMesh.position.y = 0.026;
+    // Sleek low-profile octagonal chamfered metallic case
+    const caseMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.168, 0.044, 8), chrome);
+    caseMesh.position.y = 0.022;
     this.watchRoot.add(caseMesh);
 
-    // Dark obsidian-violet inner bezel
-    const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.122, 0.126, 0.055, 40), obsidian);
-    inner.position.y = 0.027;
+    // Brushed gunmetal inner ring bevel
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.138, 0.012, 12, 8), gunmetal);
+    bezel.rotation.x = Math.PI / 2;
+    bezel.rotation.z = Math.PI / 8;
+    bezel.position.y = 0.044;
+    this.watchRoot.add(bezel);
+
+    // Dark obsidian recessed dial
+    const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.132, 0.046, 40), obsidian);
+    inner.position.y = 0.022;
     this.watchRoot.add(inner);
 
-    // Subtle illuminated violet LED ring inside face
-    const led = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.006, 12, 48), ledMat);
+    // 12 precision machined hour/azimuth tick marks inside the dial
+    const tickGeo = new THREE.BoxGeometry(0.006, 0.004, 0.018);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const tick = new THREE.Mesh(tickGeo, i % 3 === 0 ? ledMat : chrome);
+      tick.position.set(Math.sin(a) * 0.112, 0.046, Math.cos(a) * 0.112);
+      tick.rotation.y = a;
+      this.watchRoot.add(tick);
+    }
+
+    // Glowing emerald LED aperture ring
+    const led = new THREE.Mesh(new THREE.TorusGeometry(0.094, 0.0055, 12, 48), ledMat);
     led.rotation.x = Math.PI / 2;
-    led.position.y = 0.054;
+    led.position.y = 0.048;
     this.watchRoot.add(led);
     this._watchLed = led;
 
-    // Central optical projector lens
-    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.012, 28), lensMat);
-    lens.position.y = 0.056;
+    // Central optical projector emitter lens
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.048, 0.012, 32), lensMat);
+    lens.position.y = 0.050;
     this.watchRoot.add(lens);
     this._lens = lens;
 
     // Sapphire glass dome cover
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.122, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.28), glassMat);
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.128, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.26),
+      glassMat
+    );
     dome.position.y = -0.022;
-    dome.scale.y = 0.65;
+    dome.scale.y = 0.62;
     this.watchRoot.add(dome);
 
-    // Side crown & 2 precision machined side buttons
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.032, 16), chrome);
+    // Knurled side crown + dual precision pushers
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.032, 16), chrome);
     crown.rotation.z = Math.PI / 2;
-    crown.position.set(0.155, 0.028, 0);
+    crown.position.set(0.166, 0.022, 0);
     this.watchRoot.add(crown);
 
-    const btnA = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.014, 0.028), obsidian);
-    btnA.position.set(0.148, 0.028, 0.058);
-    this.watchRoot.add(btnA);
+    const btnGeo = new THREE.BoxGeometry(0.022, 0.013, 0.028);
+    const btnA = new THREE.Mesh(btnGeo, gunmetal);
+    btnA.position.set(0.158, 0.022, 0.056);
     const btnB = btnA.clone();
-    btnB.position.z = -0.058;
-    this.watchRoot.add(btnB);
+    btnB.position.z = -0.056;
+    this.watchRoot.add(btnA, btnB);
 
-    // 4 precision lugs
-    for (const [lx, lz] of [[-0.088, 0.132], [0.088, 0.132], [-0.088, -0.132], [0.088, -0.132]]) {
-      const lug = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.03, 0.045), chrome);
-      lug.position.set(lx, 0.022, lz);
+    // 4 machined lugs connecting the open-arch cuff wings
+    for (const [lx, lz] of [[-0.088, 0.136], [0.088, 0.136], [-0.088, -0.136], [0.088, -0.136]]) {
+      const lug = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.026, 0.046), chrome);
+      lug.position.set(lx, 0.019, lz);
       this.watchRoot.add(lug);
     }
 
-    // Wraparound curved 3D watch strap following wrist curvature
-    const strapCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.02, 0.14),
-      new THREE.Vector3(0, -0.04, 0.22),
-      new THREE.Vector3(0, -0.17, 0.21),
-      new THREE.Vector3(0, -0.27, 0.09),
-      new THREE.Vector3(0, -0.29, -0.09),
-      new THREE.Vector3(0, -0.17, -0.21),
-      new THREE.Vector3(0, -0.04, -0.22),
-      new THREE.Vector3(0, 0.02, -0.14),
-    ]);
-    const strapGeo = new THREE.TubeGeometry(strapCurve, 56, 0.042, 12, false);
-    const sp = strapGeo.attributes.position;
-    for (let i = 0; i < sp.count; i++) {
-      sp.setX(i, sp.getX(i) * 1.9); // Wide watch band profile
-    }
-    strapGeo.computeVertexNormals();
-    const strap = new THREE.Mesh(strapGeo, obsidian);
-    this.watchRoot.add(strap);
+    // ---- Open-Arch Articulated Wing Cuff Bands (NO ugly full bottom donut!) ----
+    // Pivots sit right at z = ±0.145 so the curved side cuffs smoothly snap inward around the wrist sides
+    const buildCuffWing = (side) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(0, 0.018, side * 0.148);
 
-    // Magnetic chrome clasp at underside
-    const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.022, 0.07), chrome);
-    clasp.position.set(0, -0.29, 0);
-    this.watchRoot.add(clasp);
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, -0.012, side * 0.075),
+        new THREE.Vector3(0, -0.068, side * 0.118),
+        new THREE.Vector3(0, -0.135, side * 0.105),
+      ]);
+      const geo = new THREE.TubeGeometry(curve, 24, 0.026, 10, false);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        pos.setX(i, pos.getX(i) * 2.9); // Wide sleek cuff profile
+      }
+      geo.computeVertexNormals();
+      pivot.add(new THREE.Mesh(geo, gunmetal));
+
+      // Chrome trim inlay bar along the cuff edge
+      const inlay = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.010, 0.036), chrome);
+      inlay.position.set(0, -0.008, side * 0.055);
+      inlay.rotation.x = side * 0.35;
+      pivot.add(inlay);
+
+      // Subtle glowing clasp tip at end of open cuff
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.014, 0.016), ledMat);
+      tip.position.set(0, -0.135, side * 0.105);
+      pivot.add(tip);
+
+      return pivot;
+    };
+
+    this._cuffFront = buildCuffWing(1);
+    this._cuffBack = buildCuffWing(-1);
+    this.watchRoot.add(this._cuffFront, this._cuffBack);
   }
 
   _buildProjectionOptics() {
-    // Narrow volumetric projection cone emerging from lens
-    const coneGeo = new THREE.ConeGeometry(0.24, 0.50, 36, 1, true);
+    // Narrow volumetric emerald-green projection cone emerging from lens
+    const coneGeo = new THREE.ConeGeometry(0.27, 0.56, 36, 1, true);
     coneGeo.rotateX(Math.PI);
-    coneGeo.translate(0, 0.25, 0);
+    coneGeo.translate(0, 0.28, 0);
     const coneMat = new THREE.MeshBasicMaterial({
-      color: 0x60cfff,
+      color: 0x00ff9c,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.13,
       side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
     this.hologramAnchor.add(new THREE.Mesh(coneGeo, coneMat));
 
-    // Subtle concentric optical rings above lens
+    // Counter-rotating concentric emerald optical aperture rings
     const rMat = new THREE.MeshBasicMaterial({
-      color: 0xc4b5fd,
+      color: 0x6effc1,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.72,
       side: THREE.DoubleSide,
       depthWrite: false,
+      blending: THREE.AdditiveBlending,
     });
-    for (const [y, r] of [[0.03, 0.08], [0.10, 0.16]]) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.008, 40).rotateX(-Math.PI / 2), rMat);
+    for (const [y, r] of [[0.025, 0.078], [0.095, 0.165], [0.165, 0.215]]) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.007, 48).rotateX(-Math.PI / 2), rMat);
       ring.position.y = y;
       this._emitterRings.push(ring);
       this.hologramAnchor.add(ring);
     }
+
+    // Rising emerald hologram data motes inside the projection beam
+    const count = 48;
+    const pts = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const r = 0.04 + Math.random() * 0.20;
+      const a = Math.random() * Math.PI * 2;
+      pts[i * 3] = Math.cos(a) * r;
+      pts[i * 3 + 1] = Math.random() * 0.56;
+      pts[i * 3 + 2] = Math.sin(a) * r;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+    const pMat = new THREE.PointsMaterial({
+      color: 0x7effc8,
+      size: 0.012,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this._holoMotes = new THREE.Points(pGeo, pMat);
+    this.hologramAnchor.add(this._holoMotes);
+  }
+
+  _makeGreenHoloShader(baseOpacity = 0.52) {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: this._holoUniforms.uTime,
+        uGlitch: this._holoUniforms.uGlitch,
+        uColorCore: this._holoUniforms.uColorCore,
+        uColorRim: this._holoUniforms.uColorRim,
+        uBaseOpacity: { value: baseOpacity },
+      },
+      vertexShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uGlitch;
+        varying vec3 vNormalW;
+        varying vec3 vViewPos;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 p = position;
+          // Subtle holographic horizontal glitch slice on activation / clip triggers
+          float slice = step(0.86, sin(p.y * 28.0 + uTime * 22.0));
+          p.x += slice * uGlitch * sin(uTime * 60.0) * 0.045;
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vWorldPos = wp.xyz;
+          vec4 mv = viewMatrix * wp;
+          vViewPos = -mv.xyz;
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform vec3 uColorCore;
+        uniform vec3 uColorRim;
+        uniform float uBaseOpacity;
+        varying vec3 vNormalW;
+        varying vec3 vViewPos;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 n = normalize(vNormalW);
+          vec3 v = normalize(vViewPos);
+          // Crisp Fresnel rim so every bevel, ribbon twist & star edge glows
+          float fresnel = pow(1.0 - abs(dot(n, v)), 2.1);
+          // Scrolling fine + broad holographic scanlines
+          float scanFine = 0.72 + 0.28 * sin(vWorldPos.y * 190.0 - uTime * 7.5);
+          float scanBand = smoothstep(0.62, 1.0, sin(vWorldPos.y * 18.0 - uTime * 3.8));
+          vec3 col = mix(uColorCore, uColorRim, clamp(fresnel * 1.15 + scanBand * 0.55, 0.0, 1.0));
+          float alpha = clamp((uBaseOpacity * 0.55 + fresnel * 0.85 + scanBand * 0.25) * scanFine, 0.08, 0.92);
+          gl_FragColor = vec4(col * (0.95 + scanBand * 0.5), alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    });
+    this._holoMaterials.push(mat);
+    return mat;
+  }
+
+  _applyGreenHologramMaterials(root) {
+    const bodyHolo = this._makeGreenHoloShader(0.46);
+    const accentHolo = this._makeGreenHoloShader(0.64);
+    root.traverse((obj) => {
+      if (!obj.isMesh) return;
+      this.interactiveMeshes.push(obj);
+      const isTextFace = obj.name === 'BannerTypography' || (obj.parent && /Panel(Left|Right)/.test(obj.parent.name) && obj.material?.map);
+      if (isTextFace && obj.material?.map) {
+        // Preserve crisp UNVEIL / panel typography tinted strictly emerald-green (low blue channel!)
+        obj.material = new THREE.MeshBasicMaterial({
+          map: obj.material.map,
+          color: 0x16ff92,
+          transparent: true,
+          opacity: 0.86,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+        });
+      } else if (/Ribbon|Star|Wing|Planet|Heart/.test(obj.name)) {
+        obj.material = accentHolo;
+      } else {
+        obj.material = bodyHolo;
+      }
+    });
   }
 
   async _loadSculpture() {
     try {
       const gltf = await new GLTFLoader().loadAsync('assets/models/unveil-sculpture.glb');
       this.sculptureRoot = gltf.scene;
-      // Scale to miniature physical hologram size sitting neatly above the watch lens
-      this.sculptureRoot.scale.setScalar(0.17);
-      this.sculptureRoot.position.set(0, 0.18, 0);
-      this.sculptureRoot.traverse((obj) => {
-        if (obj.isMesh) {
-          this.interactiveMeshes.push(obj);
-        }
-      });
+      this.sculptureRoot.scale.setScalar(0.19);
+      this.sculptureRoot.position.set(0, 0.17, 0);
+      this._applyGreenHologramMaterials(this.sculptureRoot);
       this.hologramAnchor.add(this.sculptureRoot);
 
       if (gltf.animations?.length) {
@@ -265,20 +425,23 @@ export class WristProjector {
   playClip(clipName) {
     const act = this.actions[clipName];
     if (!act) return;
+    this._glitchBurst = 1.0; // Brief crisp hologram glitch on every clip trigger!
     clearTimeout(this._returnTimer);
-    Object.values(this.actions).forEach((a) => a !== act && a.fadeOut(0.2));
+    Object.values(this.actions).forEach((a) => a !== act && a.fadeOut(0.18));
     act.reset().setLoop(THREE.LoopOnce, 1);
-    act.fadeIn(0.18).play();
+    act.fadeIn(0.14).play();
     this.callbacks.onClip?.(clipName);
     this._returnTimer = setTimeout(() => {
-      act.fadeOut(0.3);
-      this.actions.Celestial_Waltz?.reset().fadeIn(0.3).play();
-    }, 3600);
+      act.fadeOut(0.28);
+      this.actions.Celestial_Waltz?.reset().fadeIn(0.28).play();
+    }, 3200);
   }
 
   openHologram() {
     this.holoOpen = true;
     this.hologramAnchor.visible = true;
+    this._glitchBurst = 1.0;
+    this._cuffTarget = 1; // Ensure cuff snaps tightly locked on activation
     this.playClip('Awakening');
   }
 
@@ -286,22 +449,22 @@ export class WristProjector {
     this.holoOpen = false;
   }
 
-  /**
-   * Update wrist 3D pose from MediaPipe landmarks (#0 wrist, #5 indexMcp, #9 middleMcp, #17 pinkyMcp).
-   * Proper multi-landmark orientation frame (wrist X across knuckles, Y normal above watch face).
-   */
   updateFromLandmarks(hand, isFront = false) {
     if (!hand) {
       this._lostFrames++;
-      // Graceful occlusion handling: hide after 10 missed frames (never leave stale hologram!)
       if (this._lostFrames > 10) {
         this.wristAnchor.visible = false;
+        this._cuffTarget = 0; // Reset cuff open so it snaps shut again on reacquisition!
       }
       return;
     }
 
+    if (!this.wristAnchor.visible) {
+      this._cuffLock = 0; // Replay snappy cuff-lock animation on fresh wrist detection
+    }
     this._lostFrames = 0;
     this.wristAnchor.visible = true;
+    this._cuffTarget = 1;
 
     const mapX = (nx) => (isFront ? 1 - nx : nx);
     const wrist = hand[0];
@@ -309,7 +472,6 @@ export class WristProjector {
     const middleMcp = hand[9];
     const pinkyMcp = hand[17];
 
-    // Normalized screen -> camera-space world offset
     const nx = mapX(wrist.x) * 2 - 1;
     const ny = -(wrist.y * 2 - 1);
     const span = Math.hypot(pinkyMcp.x - indexMcp.x, pinkyMcp.y - indexMcp.y);
@@ -319,7 +481,6 @@ export class WristProjector {
     this._targetPos.set(nx * 0.95, ny * 0.9, zDepth);
     this._targetScale = scale;
 
-    // Wrist-local basis vectors from multiple landmarks (no per-frame allocation)
     this._tmpX.set(
       mapX(pinkyMcp.x) - mapX(indexMcp.x),
       -(pinkyMcp.y - indexMcp.y),
@@ -359,31 +520,52 @@ export class WristProjector {
       if (!this._running || document.hidden) return;
       const dt = Math.min((now - this._lastT) / 1000, 0.06);
       this._lastT = now;
+      this._pulseT += dt;
 
-      // Temporal smoothing without sluggish lag
+      // Temporal smoothing for wrist pose
       const lerp = 1 - Math.exp(-dt * 14);
       this.wristAnchor.position.lerp(this._targetPos, lerp);
       this.wristAnchor.quaternion.slerp(this._targetQuat, lerp);
       const s = THREE.MathUtils.lerp(this.wristAnchor.scale.x, this._targetScale, lerp);
       this.wristAnchor.scale.setScalar(s);
 
-      // Animate hologram projector opening/closing & emitter glow
-      this._pulseT += dt;
+      // Animate open-arch cuff wings snapping inward to lock around the wrist!
+      this._cuffLock = THREE.MathUtils.lerp(this._cuffLock, this._cuffTarget, 1 - Math.exp(-dt * 10));
+      const openAngle = (1 - this._cuffLock) * 0.85;
+      this._cuffFront.rotation.x = -openAngle;
+      this._cuffBack.rotation.x = openAngle;
+
+      // Animate hologram projector opening/closing + green shader time/glitch
       const targetHolo = this.holoOpen ? 1 : 0;
-      this.holoProgress = THREE.MathUtils.lerp(this.holoProgress, targetHolo, 1 - Math.exp(-dt * 8));
+      this.holoProgress = THREE.MathUtils.lerp(this.holoProgress, targetHolo, 1 - Math.exp(-dt * 9));
       this.hologramAnchor.visible = this.holoProgress > 0.02;
       this.hologramAnchor.scale.setScalar(Math.max(0.01, this.holoProgress));
 
-      const glowBase = this.holoOpen ? 2.1 : 1.1;
-      const glowPulse = Math.sin(this._pulseT * 3.2) * 0.35;
+      this._holoUniforms.uTime.value = this._pulseT;
+      this._glitchBurst = Math.max(0, this._glitchBurst - dt * 2.4);
+      this._holoUniforms.uGlitch.value = this._glitchBurst;
+
+      const glowBase = this.holoOpen ? 2.4 : 1.3;
+      const glowPulse = Math.sin(this._pulseT * 4.2) * 0.4;
       if (this._watchLed?.material) this._watchLed.material.emissiveIntensity = glowBase + glowPulse;
-      if (this._lens?.material) this._lens.material.emissiveIntensity = (this.holoOpen ? 2.6 : 1.4) + glowPulse;
+      if (this._lens?.material) this._lens.material.emissiveIntensity = (this.holoOpen ? 3.0 : 1.6) + glowPulse;
+
       this._emitterRings.forEach((ring, i) => {
-        ring.rotation.y += dt * (i === 0 ? 0.9 : -0.6);
+        ring.rotation.y += dt * (i % 2 === 0 ? 1.8 : -1.3);
       });
 
+      if (this._holoMotes && this.hologramAnchor.visible) {
+        const pos = this._holoMotes.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          let y = pos.getY(i) + dt * (0.22 + (i % 5) * 0.05);
+          if (y > 0.56) y = 0.02;
+          pos.setY(i, y);
+        }
+        pos.needsUpdate = true;
+      }
+
       if (this.mixer && this.hologramAnchor.visible) {
-        this.mixer.update(dt);
+        this.mixer.update(dt * 1.15); // Crisp, energetic playback speed
       }
 
       this.renderer.render(this.scene, this.camera);
