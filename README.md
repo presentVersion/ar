@@ -78,6 +78,16 @@ Uses `THREE.Raycaster` inside the Three.js exhibition scene:
 
 ---
 
+## Realistic 3D Spatial Wrist Projector (`js/wrist-projector.js`)
+Integrated directly into `index.html` (no middle 3D preview page):
+- **Scene graph:** `Scene -> WristAnchor -> WatchRoot (octagonal chrome case, obsidian-violet bezel, sapphire dome, side crown, 2 buttons, 4 lugs, curved wraparound 3D strap + clasp, central projector lens) -> HologramAnchor (volumetric beam, rotating optical rings, actual unveil-sculpture.glb)`.
+- **Tracking:** Driven by MediaPipe Hand Landmarker landmarks `#0` (wrist), `#5` (index MCP), `#9` (middle MCP), and `#17` (pinky MCP) with temporal smoothing, zero per-frame allocations, and automatic hide after 10 missed frames (no stale floating hologram).
+- **Verified GLB Clips (`assets/models/unveil-sculpture.glb` / `.usdz`):** `Celestial_Waltz`, `Awakening`, `Banner_Reveal`, `Ribbon_Dance`, `Butterfly_Flight`, `Planetary_Alignment`, `Heart_Reaction`, `Pedestal_Pulse`, `Touch_Reaction`, `Cosmic_Reconstruction` (plus real morph targets on `ChromeRibbon` and `HeartShell`).
+- **Mesh-Level Raycasting:** Tapping the butterfly, heart, planet, ribbon, pedestal, or banner triggers its corresponding GLB animation clip via `THREE.Raycaster`.
+- **Platform Reality:** In standard browser camera mode, MediaPipe provides wrist-relative 3D estimation — not world-space ARCore/ARKit tracking. Tapping **Enter Real AR** stops the hand camera cleanly and launches WebXR `immersive-ar` inside Android Chrome (`ar-modes="webxr quick-look"`, no Scene Viewer Google App redirect) or Apple AR Quick Look (`.usdz`) on iPhone Safari.
+
+---
+
 ## GLB to USDZ Conversion
 Every `.glb` in `assets/models/` has a matching `.usdz` generated with Three.js `USDZExporter` (`three/examples/jsm/exporters/USDZExporter.js`). You can also convert updated `.glb` assets with Apple Reality Converter on macOS or Blender.
 

@@ -9,6 +9,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 </head>
 <body>
@@ -47,14 +55,14 @@
           <span class="step-num">2</span>
           <div class="step-text">
             <strong>Show Your Wrist</strong>
-            <span>A holographic wristwatch dial will lock onto your wrist, scaled naturally to your arm.</span>
+            <span>A 3D chrome wristwatch with an optical projector lens tracks your wrist pose and orientation.</span>
           </div>
         </div>
         <div class="step-row">
           <span class="step-num">3</span>
           <div class="step-text">
-            <strong>Snap Your Fingers</strong>
-            <span>Snap (or tap the watch) to trigger the liquid wave ripple and unveil the 3D banner stand in real AR.</span>
+            <strong>Snap &amp; Project Hologram</strong>
+            <span>Snap (or tap Project Hologram) to launch the animated 3D UNVEIL sculpture above the watch, then tap Enter Real AR.</span>
           </div>
         </div>
       </section>
@@ -64,32 +72,24 @@
   </section>
 
   <!-- ================================================= -->
-  <!-- STEP 2: REAR-CAMERA WRIST TRACKING (NO 3D MODEL)  -->
+  <!-- STEP 2: REAR-CAMERA 3D WRIST PROJECTOR            -->
   <!-- ================================================= -->
   <section id="screen-hand" class="hidden">
     <video id="hand-video" class="hand-page-video" playsinline muted autoplay></video>
     <canvas id="hand-canvas" class="hand-page-canvas"></canvas>
+    <canvas id="projector-canvas" class="projector-canvas"></canvas>
 
     <header class="top-bar">
       <button id="btn-hand-home" class="nav-pill" type="button">← Home</button>
     </header>
 
-    <button id="wrist-watch" class="wrist-watch hidden" type="button" aria-label="Show Hologram">
-      <span class="watch-label">UNVEIL</span>
-      <span class="watch-main">AR</span>
-      <span class="watch-sub">SNAP</span>
-    </button>
-
-    <!-- Holographic 3D Mesh / Grid / Voxel Projection Rising from the Watch -->
-    <button id="wrist-hologram" class="wrist-hologram" type="button" aria-label="Tap hologram to enter real AR">
-      <span class="holo-beam"></span>
-      <span class="holo-grid"></span>
-      <canvas id="holo-canvas" class="holo-canvas" width="220" height="260"></canvas>
-      <span class="holo-scanlines"></span>
-      <span class="holo-tag">TAP TO ENTER AR</span>
-    </button>
+    <div id="clip-toast" class="clip-toast hidden" aria-live="polite"></div>
 
     <div class="hand-hud-bottom">
+      <div class="hand-actions-row">
+        <button id="btn-toggle-holo" class="holo-trigger-pill hidden" type="button">Project Hologram</button>
+        <button id="btn-enter-ar" class="enter-ar-fab hidden" type="button">⌖ Enter Real AR</button>
+      </div>
       <div id="hand-status" class="hand-status-pill">Starting rear camera &amp; wrist tracker…</div>
     </div>
   </section>
@@ -126,9 +126,10 @@
   </aside>
 
   <script type="module">
+    import { WristProjector } from './js/wrist-projector.js';
+
     const screenHome = document.getElementById('screen-home');
     const screenHand = document.getElementById('screen-hand');
-    const screenAr = document.getElementById('screen-ar');
 
     // Bottom sheet
     const sheet = document.getElementById('details-sheet');
@@ -172,149 +173,59 @@
       })
       .catch(console.error);
 
-    const holoEl = document.getElementById('wrist-hologram');
-    const holoCanvas = document.getElementById('holo-canvas');
-    const hctx = holoCanvas.getContext('2d');
     const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const projectorCanvas = document.getElementById('projector-canvas');
+    const btnToggleHolo = document.getElementById('btn-toggle-holo');
+    const btnEnterAR = document.getElementById('btn-enter-ar');
+    const clipToast = document.getElementById('clip-toast');
+
     let holoOpen = false;
-    let holoAnimId = null;
+    let wristVisible = false;
+    let clipToastTimer = null;
+    let projector = null;
 
-    // Jaw-dropping rotating 3D wireframe + grid + voxel + data-ring hologram
-    function drawHoloFrame(now) {
-      if (!holoOpen) return;
-      const W = holoCanvas.width, H = holoCanvas.height;
-      hctx.clearRect(0, 0, W, H);
-      const t = now * 0.0016;
-      const cx = W / 2, cy = H * 0.62;
-      const cos = Math.cos(t), sin = Math.sin(t);
-      const scanY = -52 + ((t * 48) % 140);
+    function showClipToast(label) {
+      clipToast.textContent = `▶ ${label.replace(/_/g, ' ')}`;
+      clipToast.classList.remove('hidden');
+      clearTimeout(clipToastTimer);
+      clipToastTimer = setTimeout(() => clipToast.classList.add('hidden'), 2200);
+    }
 
-      const proj = (x, y, z) => {
-        const rx = x * cos - z * sin;
-        const rz = x * sin + z * cos;
-        const p = 260 / (260 + rz);
-        return [cx + rx * p, cy - y * p, rz];
-      };
-
-      // Two counter-rotating holographic energy rings (base + crown)
-      hctx.lineWidth = 1.4;
-      for (const [ry, rr, speed, col] of [
-        [-48, 66, 1.4, 'rgba(96,207,255,0.72)'],
-        [72, 48, -1.9, 'rgba(232,121,249,0.72)'],
-      ]) {
-        hctx.strokeStyle = col;
-        hctx.beginPath();
-        for (let i = 0; i <= 32; i++) {
-          const a = (i / 32) * Math.PI * 2 + t * speed;
-          const [px, py] = proj(Math.cos(a) * rr, ry, Math.sin(a) * rr * 0.72);
-          if (i === 0) hctx.moveTo(px, py);
-          else hctx.lineTo(px, py);
-        }
-        hctx.stroke();
+    function ensureProjector() {
+      if (projector) return projector;
+      try {
+        projector = new WristProjector(projectorCanvas, {
+          onClip: (clipName) => showClipToast(clipName),
+          onHologramTap: () => launchARImmediate(),
+        });
+      } catch (err) {
+        console.warn('WebGL WristProjector unavailable:', err);
+        statusEl.textContent = 'WebGL unavailable on this browser/device.';
       }
-
-      // Wireframe banner stand + angled side wings + floating UI cards + marquee
-      const edges = [
-        // Base plinth
-        [[-52, -55, -24], [52, -55, -24]], [[52, -55, -24], [52, -55, 24]],
-        [[52, -55, 24], [-52, -55, 24]], [[-52, -55, 24], [-52, -55, -24]],
-        [[-52, -46, -24], [52, -46, -24]], [[52, -46, -24], [52, -46, 24]],
-        [[52, -46, 24], [-52, -46, 24]], [[-52, -46, 24], [-52, -46, -24]],
-        [[-52, -55, -24], [-52, -46, -24]], [[52, -55, -24], [52, -46, -24]],
-        [[52, -55, 24], [52, -46, 24]], [[-52, -55, 24], [-52, -46, 24]],
-        // Central banner frame
-        [[-34, -46, 0], [34, -46, 0]], [[34, -46, 0], [34, 52, 0]],
-        [[34, 52, 0], [-34, 52, 0]], [[-34, 52, 0], [-34, -46, 0]],
-        // Inner grid lines
-        [[-34, -22, 0], [34, -22, 0]], [[-34, 2, 0], [34, 2, 0]], [[-34, 26, 0], [34, 26, 0]],
-        [[-17, -46, 0], [-17, 52, 0]], [[0, -46, 0], [0, 52, 0]], [[17, -46, 0], [17, 52, 0]],
-        // Angled side wings
-        [[-36, -34, 4], [-56, -34, 20]], [[-56, -34, 20], [-56, 38, 20]], [[-56, 38, 20], [-36, 38, 4]],
-        [[36, -34, 4], [56, -34, 20]], [[56, -34, 20], [56, 38, 20]], [[56, 38, 20], [36, 38, 4]],
-        // Floating UI cards beside stand
-        [[-78, 12, 16], [-48, 12, 16]], [[-48, 12, 16], [-48, 30, 16]], [[-48, 30, 16], [-78, 30, 16]], [[-78, 30, 16], [-78, 12, 16]],
-        [[48, 2, 16], [78, 2, 16]], [[78, 2, 16], [78, 20, 16]], [[78, 20, 16], [48, 20, 16]], [[48, 20, 16], [48, 2, 16]],
-        // UNVEIL header marquee
-        [[-38, 62, 0], [38, 62, 0]], [[38, 62, 0], [38, 80, 0]],
-        [[38, 80, 0], [-38, 80, 0]], [[-38, 80, 0], [-38, 62, 0]],
-      ];
-
-      // Subtle chromatic echo pass (gives real holographic depth)
-      hctx.lineWidth = 1.0;
-      hctx.strokeStyle = 'rgba(232,121,249,0.28)';
-      edges.forEach(([a, b]) => {
-        const [x1, y1] = proj(...a);
-        const [x2, y2] = proj(...b);
-        hctx.beginPath();
-        hctx.moveTo(x1 + 2, y1);
-        hctx.lineTo(x2 + 2, y2);
-        hctx.stroke();
-      });
-
-      // Primary sharp cyan/magenta wireframe pass
-      hctx.lineWidth = 1.7;
-      edges.forEach(([a, b], i) => {
-        const [x1, y1] = proj(...a);
-        const [x2, y2] = proj(...b);
-        const isHot = i >= 28;
-        hctx.strokeStyle = isHot ? 'rgba(232,121,249,0.95)' : 'rgba(96,207,255,0.92)';
-        hctx.beginPath();
-        hctx.moveTo(x1, y1);
-        hctx.lineTo(x2, y2);
-        hctx.stroke();
-      });
-
-      // Voxel matrix + bright scan-wave highlight sweeping vertically
-      for (let vy = -40; vy <= 46; vy += 11) {
-        const nearScan = Math.abs(vy - scanY) < 12;
-        for (let vx = -28; vx <= 28; vx += 11) {
-          const [px, py] = proj(vx, vy + Math.sin(t * 2.5 + vx * 0.1) * 1.4, 2);
-          const sz = nearScan ? 4.2 : 2.6;
-          hctx.fillStyle = nearScan
-            ? 'rgba(255,255,255,0.98)'
-            : ((vx + vy) % 22 === 0 ? 'rgba(232,121,249,0.85)' : 'rgba(96,207,255,0.85)');
-          hctx.fillRect(px - sz / 2, py - sz / 2, sz, sz);
-        }
-      }
-
-      // Vertical rising laser data streams inside beam
-      for (let i = 0; i < 6; i++) {
-        const lx = -30 + i * 12;
-        const ly = ((t * 90 + i * 33) % 120) - 50;
-        const [px, py] = proj(lx, ly, (i % 2 === 0 ? 18 : -18));
-        hctx.fillStyle = 'rgba(125,211,252,0.75)';
-        hctx.fillRect(px - 0.8, py, 1.6, 12);
-      }
-
-      // Glowing UNVEIL marquee title
-      const [tx, ty] = proj(0, 71, 4);
-      hctx.fillStyle = '#ffffff';
-      hctx.font = '800 13px Syne, sans-serif';
-      hctx.textAlign = 'center';
-      hctx.fillText('UNVEIL', tx, ty + 4);
-
-      holoAnimId = requestAnimationFrame(drawHoloFrame);
+      return projector;
     }
 
     function openHoloOnWatch() {
       holoOpen = true;
-      holoEl.style.left = `${smoothX}px`;
-      holoEl.style.top = `${Math.max(210, smoothY - 18)}px`;
-      holoEl.classList.add('open');
-      statusEl.textContent = 'Tap the hologram to enter real AR';
-      if (!holoAnimId) holoAnimId = requestAnimationFrame(drawHoloFrame);
+      btnToggleHolo.classList.add('hidden');
+      btnEnterAR.classList.remove('hidden');
+      ensureProjector()?.openHologram();
+      statusEl.textContent = 'Tap hologram parts to animate · Tap Enter Real AR';
     }
 
     function closeHolo() {
       holoOpen = false;
-      holoEl.classList.remove('open');
-      if (holoAnimId) { cancelAnimationFrame(holoAnimId); holoAnimId = null; }
+      btnEnterAR.classList.add('hidden');
+      btnToggleHolo.classList.add('hidden');
+      clipToast.classList.add('hidden');
+      projector?.closeHologram();
     }
 
     function launchARImmediate() {
       const mvEl = document.getElementById('mv');
       closeHolo();
       stopHandCamera();
+      projector?.stop();
       if (isIOSDevice && window.isSecureContext) {
         const a = document.createElement('a');
         a.rel = 'ar';
@@ -334,137 +245,30 @@
       }
     }
 
-    // Real trusted tap on the wrist hologram -> synchronous WebXR AR launch!
-    holoEl.addEventListener('click', (e) => {
+    // Real trusted tap gestures (required by Chrome WebXR & iOS Quick Look)
+    btnToggleHolo.addEventListener('click', () => {
+      if (!holoOpen) openHoloOnWatch();
+    });
+    btnEnterAR.addEventListener('click', (e) => {
       e.preventDefault();
       launchARImmediate();
     });
-
-    // Refined soft glowing dust motes (curl drift + radial alpha fade) -> 4-color liquid sweep -> direct AR
-    function playRefinedDustAndSweep(x, y, onDone) {
-      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      if (reduced) { onDone(); return; }
-
-      const fx = document.createElement('canvas');
-      fx.width = window.innerWidth * Math.min(window.devicePixelRatio || 1, 2);
-      fx.height = window.innerHeight * Math.min(window.devicePixelRatio || 1, 2);
-      fx.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:120;pointer-events:none;';
-      document.body.appendChild(fx);
-      const dpr = fx.width / window.innerWidth;
-      const fctx = fx.getContext('2d');
-      fctx.scale(dpr, dpr);
-
-      const palette = [
-        [248, 250, 252],
-        [196, 181, 253],
-        [96, 207, 255],
-        [232, 121, 249],
-      ];
-
-      // Pre-render soft radial glow sprites once (smooth & fast at 60fps, zero blocky squares)
-      const sprites = palette.map(([r, g, b]) => {
-        const sc = document.createElement('canvas');
-        sc.width = 32; sc.height = 32;
-        const sctx = sc.getContext('2d');
-        const grad = sctx.createRadialGradient(16, 16, 1, 16, 16, 16);
-        grad.addColorStop(0, `rgba(255,255,255,1)`);
-        grad.addColorStop(0.3, `rgba(${r},${g},${b},0.85)`);
-        grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
-        sctx.fillStyle = grad;
-        sctx.fillRect(0, 0, 32, 32);
-        return sc;
-      });
-
-      const particles = Array.from({ length: 180 }, (_, i) => {
-        const angle = Math.random() * Math.PI * 2;
-        const r = Math.random() * 55;
-        const spd = 0.6 + Math.random() * 3.4;
-        return {
-          x: x + Math.cos(angle) * r,
-          y: y + Math.sin(angle) * r,
-          vx: Math.cos(angle) * spd,
-          vy: Math.sin(angle) * spd - 0.9 - Math.random() * 1.4,
-          seed: Math.random() * Math.PI * 2,
-          size: 5 + Math.random() * 14,
-          delay: Math.random() * 0.22,
-          sprite: sprites[i % sprites.length],
-        };
-      });
-
-      // Trigger the 4-color sweepPage ripple underneath the glowing dust
-      const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) * 2.3;
-      const overlay = document.createElement('div');
-      overlay.className = 'sweep-overlay';
-      overlay.style.setProperty('--sx', `${x}px`);
-      overlay.style.setProperty('--sy', `${y}px`);
-      overlay.style.setProperty('--sr', `${maxR}px`);
-      overlay.style.setProperty('--c0', '#4c1d95');
-      overlay.style.setProperty('--c1', '#8b5cf6');
-      overlay.style.setProperty('--c2', '#60cfff');
-      overlay.style.setProperty('--c3', '#f5d0fe');
-      overlay.style.setProperty('--sdur', '920ms');
-      overlay.innerHTML = '<div class="sweep-ring"></div><div class="sweep-core"></div>';
-      document.body.appendChild(overlay);
-      requestAnimationFrame(() => overlay.classList.add('active'));
-
-      const start = performance.now();
-      const dur = 1050;
-      let fired = false;
-
-      function tick(now) {
-        const raw = Math.min(1, (now - start) / dur);
-        fctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-        fctx.globalCompositeOperation = 'lighter';
-
-        for (const p of particles) {
-          const lt = Math.max(0, Math.min(1, (raw - p.delay) / (1 - p.delay)));
-          if (lt <= 0) continue;
-          // Smooth curl drift + gentle upward breeze
-          p.x += p.vx * (1 - lt * 0.45) + Math.sin(raw * 6 + p.seed) * 0.7;
-          p.y += p.vy * (1 - lt * 0.35);
-          const alpha = Math.sin(lt * Math.PI) * (1 - lt * 0.35);
-          const sz = p.size * (0.65 + lt * 0.8);
-          fctx.globalAlpha = Math.max(0, alpha);
-          fctx.drawImage(p.sprite, p.x - sz / 2, p.y - sz / 2, sz, sz);
-        }
-        fctx.globalCompositeOperation = 'source-over';
-
-        if (raw >= 0.78 && !fired) {
-          fired = true;
-          onDone();
-        }
-        if (raw < 1) {
-          requestAnimationFrame(tick);
-        } else {
-          fx.remove();
-          overlay.style.transition = 'opacity 0.3s ease';
-          overlay.style.opacity = '0';
-          setTimeout(() => overlay.remove(), 320);
-        }
-      }
-      requestAnimationFrame(tick);
-    }
 
     // ---- MediaPipe Rear-Camera Wrist Tracking ----
     const video = document.getElementById('hand-video');
     const canvas = document.getElementById('hand-canvas');
     const ctx = canvas.getContext('2d');
     const statusEl = document.getElementById('hand-status');
-    const watchEl = document.getElementById('wrist-watch');
 
     let mediaStream = null;
     let handLandmarker = null;
     let trackingActive = false;
     let isFront = false;
     let lastVideoTime = -1;
-    let triggered = false;
-    let smoothX = window.innerWidth / 2;
-    let smoothY = window.innerHeight / 2;
-    let smoothScale = 1;
-    let smoothAngle = 0;
     let wasPinched = false;
     let pinchTime = 0;
     let lastSnapDist = 1;
+    let lastSnapAt = 0;
 
     function stopHandCamera() {
       trackingActive = false;
@@ -472,24 +276,21 @@
         mediaStream.getTracks().forEach((t) => t.stop());
         mediaStream = null;
       }
-      watchEl.classList.add('hidden');
+      wristVisible = false;
+      projector?.updateFromLandmarks(null, isFront);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
 
-    function goToAR() {
-      watchEl.classList.add('snap-hit');
-      setTimeout(() => watchEl.classList.remove('snap-hit'), 260);
-      openHoloOnWatch();
+    function onFingerSnap() {
+      const now = performance.now();
+      if (now - lastSnapAt < 1200) return; // Cooldown prevents repeated triggers
+      lastSnapAt = now;
+      if (!holoOpen) openHoloOnWatch();
     }
 
-    watchEl.addEventListener('click', () => {
-      if (!holoOpen) openHoloOnWatch();
-      else launchARImmediate();
-    });
-
     async function startHandCamera() {
-      triggered = false;
       trackingActive = true;
+      ensureProjector()?.start();
       statusEl.textContent = 'Starting rear camera & wrist tracker…';
 
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -544,7 +345,7 @@
     }
 
     function handLoop() {
-      if (!trackingActive || triggered) return;
+      if (!trackingActive) return;
       if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
@@ -557,47 +358,14 @@
         const hand = res?.landmarks?.[0];
 
         if (hand) {
-          const mapX = (nx) => (isFront ? 1 - nx : nx);
+          wristVisible = true;
+          projector?.updateFromLandmarks(hand, isFront);
+          if (!holoOpen) btnToggleHolo.classList.remove('hidden');
+
           const wrist = hand[0];
-          const indexMcp = hand[5];
           const middleMcp = hand[9];
-          const pinkyMcp = hand[17];
           const thumbTip = hand[4];
           const middleTip = hand[12];
-
-          const wx = mapX(wrist.x) * canvas.width;
-          const wy = wrist.y * canvas.height;
-          const knuckleSpan = Math.hypot(
-            (mapX(pinkyMcp.x) - mapX(indexMcp.x)) * canvas.width,
-            (pinkyMcp.y - indexMcp.y) * canvas.height
-          );
-          const foreAngle = Math.atan2(
-            (middleMcp.y - wrist.y) * canvas.height,
-            (mapX(middleMcp.x) - mapX(wrist.x)) * canvas.width
-          );
-
-          smoothX += (wx - smoothX) * 0.38;
-          smoothY += (wy - smoothY) * 0.38;
-          const targetScale = Math.max(0.6, Math.min(1.55, knuckleSpan / 108));
-          smoothScale += (targetScale - smoothScale) * 0.25;
-          smoothAngle += (foreAngle - smoothAngle) * 0.22;
-
-          watchEl.classList.remove('hidden');
-          watchEl.style.left = `${smoothX}px`;
-          watchEl.style.top = `${smoothY}px`;
-          watchEl.style.transform = `translate(-50%, -50%) scale(${smoothScale.toFixed(3)}) rotate(${smoothAngle.toFixed(3)}rad)`;
-          if (holoOpen) {
-            holoEl.style.left = `${smoothX}px`;
-            holoEl.style.top = `${Math.max(195, smoothY - 14)}px`;
-            holoEl.style.transform = `translate(-50%, -100%) scale(${Math.max(0.75, Math.min(1.45, smoothScale)).toFixed(3)})`;
-          }
-
-          // Minimal wrist-only indicator ring (no messy all-finger tracing!)
-          ctx.strokeStyle = 'rgba(96, 207, 255, 0.45)';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.arc(smoothX, smoothY, Math.max(46, knuckleSpan * 0.56), 0, Math.PI * 2);
-          ctx.stroke();
 
           const handSize = Math.hypot(middleMcp.x - wrist.x, middleMcp.y - wrist.y) || 0.15;
           const snapDist = Math.hypot(thumbTip.x - middleTip.x, thumbTip.y - middleTip.y) / handSize;
@@ -609,24 +377,27 @@
             if (!holoOpen) statusEl.textContent = 'Release fast to snap!';
           } else if (wasPinched && now - pinchTime < 450 && snapDist - lastSnapDist > 0.22) {
             wasPinched = false;
-            goToAR();
-            // Do NOT return — keep handLoop alive so watch & hologram stay locked to the moving wrist!
+            onFingerSnap();
           } else if (now - pinchTime > 550 && !holoOpen) {
             wasPinched = false;
-            statusEl.textContent = 'Watch locked! Snap fingers or tap watch for hologram';
+            statusEl.textContent = '3D watch locked! Snap fingers or tap Project Hologram';
           }
           lastSnapDist = snapDist;
         } else {
-          watchEl.classList.add('hidden');
+          wristVisible = false;
+          projector?.updateFromLandmarks(null, isFront);
           wasPinched = false;
-          statusEl.textContent = 'Show your wrist to the rear camera';
+          if (!holoOpen) {
+            btnToggleHolo.classList.add('hidden');
+            statusEl.textContent = 'Show your wrist to the rear camera';
+          }
         }
       }
 
       requestAnimationFrame(handLoop);
     }
 
-    // Navigation (Home <-> Rear-Cam Wrist Track ONLY; NO middle 3D preview page!)
+    // Navigation (Home <-> Rear-Cam 3D Wrist Projector; NO middle 3D preview page)
     document.getElementById('btn-open-hand').addEventListener('click', () => {
       closeHolo();
       screenHome.classList.add('hidden');
@@ -636,6 +407,7 @@
     document.getElementById('btn-hand-home').addEventListener('click', () => {
       closeHolo();
       stopHandCamera();
+      projector?.stop();
       screenHand.classList.add('hidden');
       screenHome.classList.remove('hidden');
     });

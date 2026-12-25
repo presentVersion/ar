@@ -587,3 +587,68 @@ model-viewer[ar-status="object-placed"] .mv-ar-prompt { display: none; }
 .highlights-list { margin: 0 0 14px; padding: 0; list-style: none; font-size: 0.92rem; color: rgba(248, 250, 252, 0.9); }
 .highlights-list li { margin-bottom: 4px; }
 .cta-btn { display: inline-flex; align-items: center; justify-content: center; padding: 12px 22px; border-radius: 999px; background: linear-gradient(135deg, var(--violet), var(--pink)); color: var(--text); font-weight: 700; font-size: 0.96rem; text-decoration: none; }
+
+/* Realistic 3D Spatial Wrist Projector canvas & HUD controls */
+.projector-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 15;
+  touch-action: none;
+}
+
+.hand-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.enter-ar-fab {
+  min-height: 46px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(135deg, var(--violet), var(--pink));
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(139, 92, 246, 0.58);
+}
+
+.holo-trigger-pill {
+  min-height: 42px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(96, 207, 255, 0.65);
+  background: rgba(10, 6, 24, 0.86);
+  color: var(--cyan);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+}
+
+.clip-toast {
+  position: fixed;
+  top: calc(max(12px, var(--safe-top)) + 56px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(10, 6, 24, 0.88);
+  border: 1px solid rgba(96, 207, 255, 0.58);
+  color: var(--cyan);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  backdrop-filter: blur(10px);
+}
