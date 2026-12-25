@@ -98,15 +98,15 @@
   <section id="screen-ar" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;">
     <model-viewer
       id="mv"
-      src="assets/models/unveil-banner-stand.glb"
-      ios-src="assets/models/unveil-banner-stand.usdz"
-      animation-name="BannerMajestic"
+      src="assets/models/unveil-sculpture.glb"
+      ios-src="assets/models/unveil-sculpture.usdz"
+      animation-name="Celestial_Waltz"
       autoplay
       ar
       ar-modes="webxr quick-look"
       ar-placement="floor"
       ar-scale="auto"
-      alt="UNVEIL exhibition banner stand"
+      alt="UNVEIL animated living sculpture"
     ></model-viewer>
   </section>
 
@@ -318,7 +318,7 @@
       if (isIOSDevice && window.isSecureContext) {
         const a = document.createElement('a');
         a.rel = 'ar';
-        a.href = 'assets/models/unveil-banner-stand.usdz';
+        a.href = 'assets/models/unveil-sculpture.usdz';
         a.appendChild(document.createElement('img'));
         a.click();
         return;

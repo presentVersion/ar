@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#06040e" />
+  <title>UNVEIL — Living Sculpture (10 Choreographed Clips)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+  <style>
+    .clip-bar {
+      position: fixed;
+      bottom: max(12px, var(--safe-bottom));
+      left: 10px;
+      right: 10px;
+      z-index: 25;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 6px 4px;
+      scrollbar-width: none;
+    }
+    .clip-bar::-webkit-scrollbar { display: none; }
+    .clip-chip {
+      flex: 0 0 auto;
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(196, 181, 253, 0.35);
+      background: rgba(10, 6, 22, 0.86);
+      color: #f8fafc;
+      font-family: var(--font-body);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+    }
+    .clip-chip.active {
+      border-color: var(--cyan);
+      background: rgba(96, 207, 255, 0.16);
+      color: var(--cyan);
+    }
+    .mv-hs {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      background: rgba(167, 139, 250, 0.85);
+      box-shadow: 0 0 12px #a78bfa;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true"></div>
+
+  <header class="top-bar">
+    <a href="index.html" class="nav-pill">← Home</a>
+    <span id="state-pill" class="brand-pill"><span class="brand-dot"></span><span id="state-label">Awakening</span></span>
+  </header>
+
+  <model-viewer
+    id="mv"
+    class="mv-full"
+    src="assets/models/unveil-sculpture.glb"
+    ios-src="assets/models/unveil-sculpture.usdz"
+    animation-name="Awakening"
+    autoplay
+    ar
+    ar-modes="webxr quick-look"
+    ar-placement="floor"
+    ar-scale="auto"
+    camera-controls
+    camera-orbit="0deg 82deg 5.8m"
+    min-camera-orbit="auto 20deg 2.0m"
+    max-camera-orbit="auto 110deg 10m"
+    field-of-view="38deg"
+    shadow-intensity="1.2"
+    shadow-softness="0.85"
+    exposure="1.25"
+    tone-mapping="aces"
+    environment-image="neutral"
+    interaction-prompt="none"
+    touch-action="pan-y"
+    alt="UNVEIL Living 3D Sculpture"
+  >
+    <button slot="hotspot-butterfly" class="mv-hs" data-position="-0.54 1.98 0.24" data-normal="0 0 1" data-clip="Butterfly_Flight" aria-label="Trigger Butterfly Flight"></button>
+    <button slot="hotspot-planet" class="mv-hs" data-position="0.86 1.72 0.12" data-normal="0 0 1" data-clip="Planetary_Alignment" aria-label="Trigger Planetary Alignment"></button>
+    <button slot="hotspot-heart" class="mv-hs" data-position="-0.88 0.92 0.22" data-normal="0 0 1" data-clip="Heart_Reaction" aria-label="Trigger Heart Reaction"></button>
+    <button slot="hotspot-ribbon" class="mv-hs" data-position="0.58 1.38 0.26" data-normal="0 0 1" data-clip="Ribbon_Dance" aria-label="Trigger Ribbon Dance"></button>
+    <button slot="hotspot-pedestal" class="mv-hs" data-position="0 0.16 0.72" data-normal="0 1 0" data-clip="Pedestal_Pulse" aria-label="Trigger Pedestal Pulse"></button>
+
+    <button id="mv-ar-btn" slot="ar-button" class="ar-cta-btn" type="button" style="bottom:68px;">
+      <span>⌖</span> View in AR
+    </button>
+  </model-viewer>
+
+  <nav id="clip-bar" class="clip-bar" aria-label="Animation Clips"></nav>
+
+  <script type="module">
+    const mv = document.getElementById('mv');
+    const clipBar = document.getElementById('clip-bar');
+    const stateLabel = document.getElementById('state-label');
+
+    const CLIPS = [
+      { name: 'Celestial_Waltz', label: 'Waltz (Idle)', loop: true },
+      { name: 'Awakening', label: 'Awakening', dur: 8500 },
+      { name: 'Banner_Reveal', label: 'Banner Reveal', dur: 4000 },
+      { name: 'Ribbon_Dance', label: 'Ribbon Dance', dur: 4500 },
+      { name: 'Butterfly_Flight', label: 'Butterfly', dur: 4500 },
+      { name: 'Planetary_Alignment', label: 'Planet', dur: 4000 },
+      { name: 'Heart_Reaction', label: 'Heart', dur: 3000 },
+      { name: 'Pedestal_Pulse', label: 'Pedestal', dur: 3200 },
+      { name: 'Touch_Reaction', label: 'Touch', dur: 2400 },
+      { name: 'Cosmic_Reconstruction', label: 'Cosmic Reconstruct', dur: 6000 },
+    ];
+
+    let returnTimer = null;
+    function playClip(name) {
+      const def = CLIPS.find((c) => c.name === name);
+      if (!def) return;
+      clearTimeout(returnTimer);
+      mv.animationName = def.name;
+      mv.currentTime = 0;
+      stateLabel.textContent = def.label;
+      clipBar.querySelectorAll('.clip-chip').forEach((b) => b.classList.toggle('active', b.dataset.clip === name));
+
+      if (def.loop) {
+        mv.play();
+      } else {
+        mv.play({ repetitions: 1 });
+        returnTimer = setTimeout(() => playClip('Celestial_Waltz'), def.dur || 4000);
+      }
+    }
+
+    CLIPS.forEach((c) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'clip-chip';
+      btn.dataset.clip = c.name;
+      btn.textContent = c.label;
+      btn.addEventListener('click', () => playClip(c.name));
+      clipBar.appendChild(btn);
+    });
+
+    mv.querySelectorAll('.mv-hs').forEach((hs) => {
+      hs.addEventListener('click', () => playClip(hs.dataset.clip));
+    });
+
+    // Awakening -> automatically settle into seamless Celestial_Waltz
+    mv.addEventListener('load', () => {
+      playClip('Awakening');
+    });
+  </script>
+</body>
+</html>
